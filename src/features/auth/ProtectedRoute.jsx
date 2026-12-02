@@ -1,20 +1,31 @@
 import { Navigate } from 'react-router-dom';
+import Spinner from '@/components/Spinner/Spinner';
 import { useAuth } from './AuthContext.jsx';
 
 export default function ProtectedRoute({ children, allowedRoles }) {
+    const { isLoggedIn, user, initializing } = useAuth();
 
-    const { isLoggedIn, user } = useAuth();
+    if (initializing) {
+        return (
+            <div
+                style={{
+                    display: 'grid',
+                    placeItems: 'center',
+                    minHeight: '100vh',
+                }}
+            >
+                <Spinner size="lg" />
+            </div>
+        );
+    }
 
-    // Si no inició sesión, lo enviamos al login
     if (!isLoggedIn) {
         return <Navigate to="/login" replace />;
     }
 
-    // Si tiene un rol no autorizado, lo enviamos a su inicio
     if (allowedRoles && !allowedRoles.includes(user.role)) {
         return <Navigate to="/home" replace />;
     }
 
-    // Si está autorizado, mostramos la página
     return children;
 }

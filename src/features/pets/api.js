@@ -1,3 +1,4 @@
+import api from '@/api/api';
 import petsMock from './mocks/pets.json';
 
 const API_READY = import.meta.env.VITE_API_READY === 'true';
@@ -19,28 +20,29 @@ const writeMock = (pets) => {
 /**
  * Obtiene las mascotas.
  *
- * En modo mock devuelve el JSON de `mocks/pets.json` (o lo persistido en
- * localStorage). En modo API consulta `GET /pets`.
- *
+ * @param {object} [params] Filtros: active, species, search, ownerId.
  * @returns {Promise<Array<object>>}
  */
-export async function getPets() {
+export async function getPets(params = {}) {
     if (!API_READY) {
         return readMock();
     }
 
-    const response = await fetch('/pets');
-    if (!response.ok) {
-        throw new Error('No se pudieron obtener las mascotas.');
-    }
-    return response.json();
+    const { data } = await api.get('/pets', {
+        params: { limit: 100, ...params },
+    });
+
+    return data.data;
 }
 
 /**
  * Crea una mascota.
  *
- * @param {object} pet Datos de la mascota.
- * @returns {Promise<object>} Mascota creada.
+ * El backend no acepta `active` al crear y decide el dueño solo:
+ * si es un cliente, la mascota queda a su nombre.
+ *
+ * @param {object} pet
+ * @returns {Promise<object>}
  */
 export async function createPet(pet) {
     if (!API_READY) {
@@ -57,23 +59,26 @@ export async function createPet(pet) {
         return newPet;
     }
 
-    const response = await fetch('/pets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(pet),
+    const { name, species, breed, sex, birthDate, weight } = pet;
+
+    const { data } = await api.post('/pets', {
+        name,
+        species,
+        breed: breed && breed.trim() ? breed.trim() : null,
+        sex,
+        birthDate,
+        weight,
     });
-    if (!response.ok) {
-        throw new Error('No se pudo crear la mascota.');
-    }
-    return response.json();
+
+    return data.data.pet;
 }
 
 /**
- * Actualiza una mascota.
+ * Actualiza una mascota. El backend usa PUT y pide todos los campos.
  *
- * @param {number} id Identificador de la mascota.
- * @param {object} changes Campos a modificar.
- * @returns {Promise<object>} Mascota actualizada.
+ * @param {number} id
+ * @param {object} changes
+ * @returns {Promise<object>}
  */
 export async function updatePet(id, changes) {
     if (!API_READY) {
@@ -87,21 +92,14 @@ export async function updatePet(id, changes) {
         return updated.find((pet) => Number(pet.id) === Number(id));
     }
 
-    const response = await fetch(`/pets/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(changes),
-    });
-    if (!response.ok) {
-        throw new Error('No se pudo actualizar la mascota.');
-    }
-    return response.json();
+    const { data } = await api.put(`/pets/${id}`, changes);
+    return data.data.pet;
 }
 
 /**
- * Elimina una mascota.
+ * Desactiva una mascota (DELETE /pets/:id, responde 204).
  *
- * @param {number} id Identificador de la mascota.
+ * @param {number} id
  * @returns {Promise<void>}
  */
 export async function deletePet(id) {
@@ -112,8 +110,5 @@ export async function deletePet(id) {
         return;
     }
 
-    const response = await fetch(`/pets/${id}`, { method: 'DELETE' });
-    if (!response.ok) {
-        throw new Error('No se pudo eliminar la mascota.');
-    }
+    await api.delete(`/pets/${id}`);
 }

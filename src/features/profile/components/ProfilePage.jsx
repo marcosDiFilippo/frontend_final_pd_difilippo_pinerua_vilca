@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
-import { changePassword, updateUser } from '@/features/users';
+import { changePassword, updateProfile } from '@/features/users';
 import AppLayout from '@/components/AppLayout/AppLayout';
 import Badge from '@/components/Badge/Badge';
 import Button from '@/components/Button/Button';
@@ -133,10 +133,9 @@ function ProfilePage() {
 
         try {
             setSavingData(true);
-            const updatedUser = await updateUser(user.id, {
+            const updatedUser = await updateProfile({
                 firstName: dataForm.firstName.trim(),
                 lastName: dataForm.lastName.trim(),
-                email: dataForm.email.trim().toLowerCase(),
                 phone: dataForm.phone.trim(),
             });
             // Actualiza la sesión para que el nombre nuevo se vea en toda la app
@@ -228,6 +227,8 @@ function ProfilePage() {
                                 value={dataForm.email}
                                 onChange={updateDataField('email')}
                                 error={dataErrors.email}
+                                helpText="El correo no se puede modificar."
+                                disabled
                                 required
                             />
                             <Input

@@ -90,7 +90,6 @@ function CreateTreatmentModal({
                 notes: form.notes.trim(),
                 totalSessions: Number(form.totalSessions),
                 startDate: form.startDate,
-                status: 'active',
             });
 
             toast.success(`Tratamiento "${form.name.trim()}" creado.`);

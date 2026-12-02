@@ -1,3 +1,4 @@
+import api from '@/api/api';
 import paymentsMock from './mocks/payments.json';
 import { hydrateDateOffset } from '@/utils/dates';
 
@@ -14,22 +15,30 @@ const readMock = () => {
     }
 };
 
+const fromApi = (payment) =>
+    payment
+        ? {
+            ...payment,
+            date: payment.paymentDate
+                ? String(payment.paymentDate).slice(0, 10)
+                : '',
+        }
+        : payment;
+
 /**
  * Obtiene los pagos.
  *
- * En modo mock devuelve el JSON de `mocks/payments.json` (o lo persistido en
- * localStorage). En modo API consulta `GET /payments`.
- *
+ * @param {object} [params] Filtros: appointmentId, from, to, method.
  * @returns {Promise<Array<object>>}
  */
-export async function getPayments() {
+export async function getPayments(params = {}) {
     if (!API_READY) {
         return readMock();
     }
 
-    const response = await fetch('/payments');
-    if (!response.ok) {
-        throw new Error('No se pudieron obtener los pagos.');
-    }
-    return response.json();
+    const { data } = await api.get('/payments', {
+        params: { limit: 100, ...params },
+    });
+
+    return data.data.map(fromApi);
 }

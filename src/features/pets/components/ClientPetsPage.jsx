@@ -87,7 +87,7 @@ function ClientPetsPage() {
         try {
             setLoading(true);
             const [allPets, allAppointments, allTreatments] = await Promise.all([
-                getPets(),
+                getPets({ active: true }),
                 getAppointments(),
                 getTreatments(),
             ]);

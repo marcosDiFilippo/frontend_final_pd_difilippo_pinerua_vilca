@@ -190,7 +190,9 @@ function UserFormModal({ isOpen, user, isSelf = false, onClose, onSaved }) {
                     value={form.email}
                     onChange={updateField('email')}
                     error={errors.email}
+                    helpText={isEditing ? 'El correo no se puede modificar.' : undefined}
                     maxLength={120}
+                    disabled={isEditing}
                     required
                 />
                 <Input

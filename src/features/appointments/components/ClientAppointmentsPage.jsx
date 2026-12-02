@@ -3,8 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { getPets } from '@/features/pets';
 import { getUsers } from '@/features/users';
-import { createAppointment, getAppointments, updateAppointment } from '../api';
-import { DEFAULT_AMOUNT, getFreeSlots } from '../utils';
+import {
+    createAppointment,
+    getAppointments,
+    getAvailability,
+    updateAppointment,
+} from '../api';
 import AppLayout from '@/components/AppLayout/AppLayout';
 import Badge from '@/components/Badge/Badge';
 import Button from '@/components/Button/Button';
@@ -112,14 +116,28 @@ function ClientAppointmentsPage() {
     );
 
     // RF11: horarios libres del veterinario elegido para la fecha elegida
-    const freeSlots = useMemo(() => {
-        if (!form.veterinarianId || !form.date) return [];
+    const [freeSlots, setFreeSlots] = useState([]);
 
-        return getFreeSlots(appointments, {
-            veterinarianId: form.veterinarianId,
-            date: form.date,
-        });
-    }, [appointments, form.veterinarianId, form.date]);
+    useEffect(() => {
+        if (!form.veterinarianId || !form.date) {
+            setFreeSlots([]);
+            return;
+        }
+
+        let cancelled = false;
+
+        getAvailability(form.veterinarianId, form.date)
+            .then((slots) => {
+                if (!cancelled) setFreeSlots(slots);
+            })
+            .catch(() => {
+                if (!cancelled) setFreeSlots([]);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [form.veterinarianId, form.date]);
 
     const updateFilter = (field) => (e) =>
         setFilters((current) => ({ ...current, [field]: e.target.value }));
@@ -170,13 +188,9 @@ function ClientAppointmentsPage() {
             await createAppointment({
                 petId: Number(form.petId),
                 veterinarianId: Number(form.veterinarianId),
-                treatmentId: null,
                 date: form.date,
                 time: form.time,
                 reason: form.reason.trim(),
-                status: 'pending',
-                amount: DEFAULT_AMOUNT,
-                notes: '',
             });
             toast.success('Turno solicitado. Recepción lo va a confirmar.');
             closeRequest();
