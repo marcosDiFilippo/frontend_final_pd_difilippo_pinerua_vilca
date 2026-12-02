@@ -1,0 +1,121 @@
+.vet-history {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    width: 100%;
+    padding-bottom: var(--space-8);
+}
+
+.vet-history__center {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-8);
+}
+
+.vet-history-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.vet-history-timeline__item {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+}
+
+
+.vet-history-timeline__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.vet-history-timeline__date {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.vet-history-timeline__reason {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-secondary);
+}
+
+.vet-history-timeline__info {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+    line-height: 1.5;
+}
+
+.vet-history-timeline__notes {
+    margin: 4px 0;
+    padding: 12px 14px;
+    background-color: var(--color-bg);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+
+.vet-history-timeline__editor {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.vet-history-timeline__editor label {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text);
+}
+
+.vet-history-timeline__editor textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    font-family: inherit;
+    font-size: var(--font-size-sm);
+    resize: vertical;
+    box-sizing: border-box;
+}
+
+.vet-history-timeline__editor textarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+}
+
+.vet-history-timeline__editor > div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+    .vet-history-timeline__item {
+        padding: 16px;
+    }
+
+    .vet-history-timeline__header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .vet-history-timeline__reason {
+        font-size: 16px;
+    }
+}

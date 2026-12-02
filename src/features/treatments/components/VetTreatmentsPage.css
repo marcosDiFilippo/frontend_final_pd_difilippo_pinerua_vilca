@@ -1,0 +1,62 @@
+.vet-treatments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.vet-treatments__center {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-8);
+}
+
+.vet-treatments__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.vet-treatments__card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.vet-treatments__name {
+  margin: 0;
+  color: var(--color-secondary);
+  font-size: var(--font-size-lg);
+}
+
+.vet-treatments__meta {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.vet-treatments__notes {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text);
+}
+
+.vet-treatments__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.vet-treatments__footer .vet-treatments__meta {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .vet-treatments__card-header,
+  .vet-treatments__footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
