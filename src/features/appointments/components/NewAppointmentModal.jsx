@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toISODate } from '@/utils/dates';
-import { createAppointment } from '../api';
-import { getFreeSlots } from '../utils';
+import { createAppointment, getAvailability } from '../api';
 import Button from '@/components/Button/Button';
 import Input from '@/components/Input/Input';
 import Modal from '@/components/Modal/Modal';
@@ -20,9 +19,7 @@ const formatDisplayDate = (iso) => {
 /**
  * Modal para que recepción cree un turno desde la agenda.
  *
- * La fecha y el horario pueden venir precargados desde el click en el
- * calendario; el horario siempre se puede cambiar entre los libres del
- * veterinario elegido.
+ * Consulta los horarios disponibles directamente al backend.
  *
  * @param {object} props
  * @param {boolean} props.isOpen Si el modal está abierto.
@@ -48,32 +45,74 @@ function NewAppointmentModal({
 }) {
     const toast = useToast();
     const [today] = useState(() => toISODate(new Date()));
-    const [form, setForm] = useState(() => {
-        const date = initialSlot?.date || today;
-        const vetId = defaultVetId ? String(defaultVetId) : '';
-        const time = initialSlot?.time || '';
 
-        const timeIsFree =
-            !vetId ||
-            !time ||
-            getFreeSlots(appointments, {
-                veterinarianId: vetId,
-                date,
-            }).includes(time);
+    const [form, setForm] = useState(() => ({
+        petId: '',
+        vetId: defaultVetId ? String(defaultVetId) : '',
+        treatmentId: '',
+        date: initialSlot?.date || today,
+        time: initialSlot?.time || '',
+        reason: '',
+        amount: '',
+        notes: '',
+    }));
 
-        return {
-            petId: '',
-            vetId,
-            treatmentId: '',
-            date,
-            time: timeIsFree ? time : '',
-            reason: '',
-            amount: '',
-            notes: '',
-        };
-    });
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
+    const [freeSlots, setFreeSlots] = useState([]);
+    const [loadingSlots, setLoadingSlots] = useState(false);
+    const [availabilityError, setAvailabilityError] = useState('');
+
+    useEffect(() => {
+        if (!isOpen || !form.vetId || !form.date) {
+            setFreeSlots([]);
+            setLoadingSlots(false);
+            setAvailabilityError('');
+            return;
+        }
+
+        let cancelled = false;
+
+        const loadAvailability = async () => {
+            setLoadingSlots(true);
+            setAvailabilityError('');
+            setFreeSlots([]);
+
+            try {
+                const slots = await getAvailability(
+                    form.vetId,
+                    form.date
+                );
+
+                if (cancelled) return;
+
+                setFreeSlots(slots);
+
+                setForm((current) => ({
+                    ...current,
+                    time: slots.includes(current.time)
+                        ? current.time
+                        : '',
+                }));
+            } catch (err) {
+                if (cancelled) return;
+
+                setAvailabilityError(
+                    err.message || 'No se pudieron consultar los horarios.'
+                );
+            } finally {
+                if (!cancelled) {
+                    setLoadingSlots(false);
+                }
+            }
+        };
+
+        loadAvailability();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen, form.vetId, form.date]);
 
     const petOptions = useMemo(
         () =>
@@ -95,15 +134,6 @@ function NewAppointmentModal({
                     label: `Dr. ${vet.firstName} ${vet.lastName}`,
                 })),
         [vets]
-    );
-
-    const freeSlots = useMemo(
-        () =>
-            getFreeSlots(appointments, {
-                veterinarianId: form.vetId,
-                date: form.date,
-            }),
-        [appointments, form.vetId, form.date]
     );
 
     const treatmentOptions = useMemo(() => {
@@ -163,17 +193,14 @@ function NewAppointmentModal({
 
     const handleVetChange = (event) => {
         const vetId = event.target.value;
-        const nextSlots = getFreeSlots(appointments, {
-            veterinarianId: vetId,
-            date: form.date,
-        });
 
         setForm((current) => ({
             ...current,
             vetId,
             treatmentId: '',
-            time: nextSlots.includes(current.time) ? current.time : '',
+            time: '',
         }));
+
         setErrors((current) => ({
             ...current,
             vetId: '',
@@ -188,6 +215,7 @@ function NewAppointmentModal({
             date: event.target.value,
             time: '',
         }));
+
         setErrors((current) => ({ ...current, date: '', time: '' }));
     };
 
@@ -205,6 +233,10 @@ function NewAppointmentModal({
             nextErrors.time = 'Elegí un horario libre.';
         } else if (!freeSlots.includes(form.time)) {
             nextErrors.time = 'Ese horario ya no está disponible.';
+        }
+
+        if (loadingSlots || availabilityError) {
+            nextErrors.time = 'No se pudo verificar la disponibilidad.';
         }
 
         if (!form.reason.trim()) {
@@ -229,6 +261,7 @@ function NewAppointmentModal({
         if (saving) return;
 
         const validationErrors = validate();
+
         if (Object.keys(validationErrors).length > 0) {
             setErrors(validationErrors);
             return;
@@ -252,11 +285,11 @@ function NewAppointmentModal({
             });
 
             toast.success('Turno creado y confirmado.');
-            setSaving(false);
             onClose();
             onCreated?.();
         } catch (err) {
             toast.error(err.message || 'No se pudo crear el turno.');
+        } finally {
             setSaving(false);
         }
     };
@@ -307,6 +340,7 @@ function NewAppointmentModal({
                     error={errors.petId}
                     data-autofocus
                 />
+
                 <Select
                     label="Veterinario"
                     options={vetOptions}
@@ -324,6 +358,7 @@ function NewAppointmentModal({
                     error={errors.date}
                     required
                 />
+
                 <Select
                     label="Horario"
                     options={freeSlots.map((slot) => ({
@@ -333,13 +368,25 @@ function NewAppointmentModal({
                     value={form.time}
                     onChange={updateField('time')}
                     placeholder={
-                        form.vetId
-                            ? 'Elegí un horario libre'
-                            : 'Primero elegí un veterinario'
+                        !form.vetId
+                            ? 'Primero elegí un veterinario'
+                            : loadingSlots
+                              ? 'Consultando horarios...'
+                              : 'Elegí un horario libre'
                     }
-                    disabled={!form.vetId || freeSlots.length === 0}
+                    disabled={
+                        !form.vetId ||
+                        loadingSlots ||
+                        freeSlots.length === 0
+                    }
                     error={errors.time}
                 />
+
+                {availabilityError && (
+                    <p className="new-appointment-modal__notice">
+                        {availabilityError}
+                    </p>
+                )}
 
                 <div className="new-appointment-modal__full">
                     <Select
@@ -349,19 +396,25 @@ function NewAppointmentModal({
                         onChange={updateField('treatmentId')}
                         disabled={!form.petId || !form.vetId}
                         helpText={
-                            form.petId && form.vetId && treatmentOptions.length === 1
+                            form.petId &&
+                            form.vetId &&
+                            treatmentOptions.length === 1
                                 ? 'No hay tratamientos activos con sesiones disponibles para esta mascota y veterinario.'
                                 : undefined
                         }
                     />
                 </div>
 
-                {form.date && form.vetId && freeSlots.length === 0 && (
-                    <p className="new-appointment-modal__notice">
-                        No hay horarios libres ese día para el veterinario
-                        elegido. Probá con otra fecha.
-                    </p>
-                )}
+                {form.date &&
+                    form.vetId &&
+                    !loadingSlots &&
+                    !availabilityError &&
+                    freeSlots.length === 0 && (
+                        <p className="new-appointment-modal__notice">
+                            No hay horarios libres ese día para el veterinario
+                            elegido. Probá con otra fecha.
+                        </p>
+                    )}
 
                 <div className="new-appointment-modal__full">
                     <Input

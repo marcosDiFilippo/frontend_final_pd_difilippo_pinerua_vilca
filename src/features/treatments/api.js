@@ -1,29 +1,6 @@
 import api from '@/api/api';
-import { hydrateDateOffset } from '@/utils/dates';
-
-const API_READY = import.meta.env.VITE_API_READY === 'true';
-const STORAGE_KEY = 'patasana_treatments';
-const initialTreatments = hydrateDateOffset(
-    treatmentsMock,
-    'startDateOffsetDays',
-    'startDate'
-);
-
-const readMock = () => {
-    try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        return stored ? JSON.parse(stored) : initialTreatments;
-    } catch {
-        return initialTreatments;
-    }
-};
-
-const writeMock = (treatments) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(treatments));
-};
 
 // Solo los campos que acepta POST /treatments.
-// `status` no va: el backend siempre crea en `active`.
 const toCreatePayload = (treatment) => {
     const payload = {
         petId: treatment.petId,
@@ -40,7 +17,7 @@ const toCreatePayload = (treatment) => {
     return payload;
 };
 
-// Solo los campos que acepta PUT /treatments/:id.
+// Solo los campos que acepta PATCH /treatments/:id.
 const toUpdatePayload = (changes) => {
     const payload = {};
 
@@ -70,10 +47,6 @@ const toUpdatePayload = (changes) => {
  * @returns {Promise<Array<object>>}
  */
 export async function getTreatments(params = {}) {
-    if (!API_READY) {
-        return readMock();
-    }
-
     const { data } = await api.get('/treatments', {
         params: { limit: 100, ...params },
     });
@@ -82,25 +55,12 @@ export async function getTreatments(params = {}) {
 }
 
 /**
- * Crea un tratamiento con POST /treatments.
+ * Crea un tratamiento.
  *
  * @param {object} treatment
  * @returns {Promise<object>}
  */
 export async function createTreatment(treatment) {
-    if (!API_READY) {
-        const treatments = await getTreatments();
-        const nextId =
-            treatments.reduce(
-                (max, item) => Math.max(max, Number(item.id) || 0),
-                0
-            ) + 1;
-        const created = { ...treatment, id: nextId };
-
-        writeMock([...treatments, created]);
-        return created;
-    }
-
     const { data } = await api.post(
         '/treatments',
         toCreatePayload(treatment)
@@ -110,27 +70,14 @@ export async function createTreatment(treatment) {
 }
 
 /**
- * Actualiza un tratamiento con PUT /treatments/:id.
+ * Actualiza un tratamiento.
  *
  * @param {number} id
  * @param {object} changes
  * @returns {Promise<object>}
  */
 export async function updateTreatment(id, changes) {
-    if (!API_READY) {
-        const treatments = readMock();
-        const updated = treatments.map((treatment) =>
-            Number(treatment.id) === Number(id)
-                ? { ...treatment, ...changes, id: treatment.id }
-                : treatment
-        );
-        writeMock(updated);
-        return updated.find(
-            (treatment) => Number(treatment.id) === Number(id)
-        );
-    }
-
-    const { data } = await api.put(
+    const { data } = await api.patch(
         `/treatments/${id}`,
         toUpdatePayload(changes)
     );

@@ -1,43 +1,22 @@
 import api from '@/api/api';
-import { hydrateDateOffset } from '@/utils/dates';
-import { getFreeSlots } from './utils';
-
-const API_READY = import.meta.env.VITE_API_READY === 'true';
-const STORAGE_KEY = 'patasana_appointments';
-const initialAppointments = hydrateDateOffset(
-    appointmentsMock,
-    'dateOffsetDays',
-    'date'
-);
-
-const readMock = () => {
-    try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        return stored ? JSON.parse(stored) : initialAppointments;
-    } catch {
-        return initialAppointments;
-    }
-};
-
-const writeMock = (appointments) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments));
-};
 
 const fromApi = (appointment) =>
     appointment
         ? {
-            ...appointment,
-            date: appointment.appointmentDate,
-            time: appointment.appointmentTime,
-        }
+              ...appointment,
+              date: appointment.appointmentDate,
+              time: appointment.appointmentTime,
+          }
         : appointment;
 
 const toCreatePayload = (appointment) => {
     const payload = {
         petId: appointment.petId,
         veterinarianId: appointment.veterinarianId,
-        appointmentDate: appointment.appointmentDate ?? appointment.date,
-        appointmentTime: appointment.appointmentTime ?? appointment.time,
+        appointmentDate:
+            appointment.appointmentDate ?? appointment.date,
+        appointmentTime:
+            appointment.appointmentTime ?? appointment.time,
         durationMinutes: appointment.durationMinutes ?? 30,
         reason: appointment.reason,
     };
@@ -96,10 +75,6 @@ const toPatchPayload = (changes) => {
 };
 
 export async function getAppointments(params = {}) {
-    if (!API_READY) {
-        return readMock();
-    }
-
     const { data } = await api.get('/appointments', {
         params: { limit: 100, ...params },
     });
@@ -108,19 +83,6 @@ export async function getAppointments(params = {}) {
 }
 
 export async function updateAppointment(id, changes) {
-    if (!API_READY) {
-        const appointments = readMock();
-        const updated = appointments.map((appointment) =>
-            Number(appointment.id) === Number(id)
-                ? { ...appointment, ...changes, id: appointment.id }
-                : appointment
-        );
-        writeMock(updated);
-        return updated.find(
-            (appointment) => Number(appointment.id) === Number(id)
-        );
-    }
-
     const { data } = await api.patch(
         `/appointments/${id}`,
         toPatchPayload(changes)
@@ -130,19 +92,6 @@ export async function updateAppointment(id, changes) {
 }
 
 export async function createAppointment(appointment) {
-    if (!API_READY) {
-        const appointments = await getAppointments();
-        const nextId =
-            appointments.reduce(
-                (max, item) => Math.max(max, Number(item.id) || 0),
-                0
-            ) + 1;
-        const created = { ...appointment, id: nextId };
-
-        writeMock([...appointments, created]);
-        return created;
-    }
-
     const { data } = await api.post(
         '/appointments',
         toCreatePayload(appointment)
@@ -152,11 +101,6 @@ export async function createAppointment(appointment) {
 }
 
 export async function getAvailability(veterinarianId, date) {
-    if (!API_READY) {
-        const appointments = await getAppointments();
-        return getFreeSlots(appointments, { veterinarianId, date });
-    }
-
     const { data } = await api.get(
         `/veterinarians/${veterinarianId}/availability`,
         { params: { date } }

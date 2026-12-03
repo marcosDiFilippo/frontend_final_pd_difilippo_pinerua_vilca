@@ -1,6 +1,8 @@
-import { useId, useMemo, useState } from 'react';
-import { createAppointment } from '@/features/appointments';
-import { getFreeSlots } from '@/features/appointments/utils';
+import { useEffect, useId, useState } from 'react';
+import {
+    createAppointment,
+    getAvailability,
+} from '@/features/appointments';
 import Button from '@/components/Button/Button';
 import Input from '@/components/Input/Input';
 import Modal from '@/components/Modal/Modal';
@@ -13,8 +15,8 @@ const EMPTY_FORM = { date: '', time: '', reason: '', amount: '' };
 /**
  * Modal para agendar una sesión de un tratamiento.
  *
- * Reutiliza la lógica de horarios libres de los turnos y crea un appointment
- * asociado al tratamiento para que la sesión también aparezca en la agenda.
+ * Consulta los horarios disponibles directamente al backend y crea un
+ * appointment asociado al tratamiento.
  *
  * @param {object} props
  * @param {boolean} props.isOpen Si el modal está abierto.
@@ -36,18 +38,64 @@ function ScheduleSessionModal({
 }) {
     const toast = useToast();
     const formId = useId();
+
     const [form, setForm] = useState(EMPTY_FORM);
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
+    const [freeSlots, setFreeSlots] = useState([]);
+    const [loadingSlots, setLoadingSlots] = useState(false);
+    const [availabilityError, setAvailabilityError] = useState('');
 
-    const freeSlots = useMemo(
-        () =>
-            getFreeSlots(appointments, {
-                veterinarianId: treatment?.veterinarianId,
-                date: form.date,
-            }),
-        [appointments, treatment, form.date]
-    );
+    useEffect(() => {
+        if (!isOpen || !treatment?.veterinarianId || !form.date) {
+            setFreeSlots([]);
+            setLoadingSlots(false);
+            setAvailabilityError('');
+            return;
+        }
+
+        let cancelled = false;
+
+        const loadAvailability = async () => {
+            setLoadingSlots(true);
+            setAvailabilityError('');
+            setFreeSlots([]);
+
+            try {
+                const slots = await getAvailability(
+                    treatment.veterinarianId,
+                    form.date
+                );
+
+                if (cancelled) return;
+
+                setFreeSlots(slots);
+
+                setForm((current) => ({
+                    ...current,
+                    time: slots.includes(current.time)
+                        ? current.time
+                        : '',
+                }));
+            } catch (err) {
+                if (cancelled) return;
+
+                setAvailabilityError(
+                    err.message || 'No se pudieron consultar los horarios.'
+                );
+            } finally {
+                if (!cancelled) {
+                    setLoadingSlots(false);
+                }
+            }
+        };
+
+        loadAvailability();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen, treatment?.veterinarianId, form.date]);
 
     const updateField = (field) => (event) => {
         const { value } = event.target;
@@ -55,9 +103,9 @@ function ScheduleSessionModal({
         setForm((current) => ({
             ...current,
             [field]: value,
-            // Si cambia la fecha, el horario elegido deja de ser válido.
             ...(field === 'date' ? { time: '' } : {}),
         }));
+
         setErrors((current) => ({ ...current, [field]: '' }));
     };
 
@@ -70,8 +118,12 @@ function ScheduleSessionModal({
 
         if (!form.time) {
             nextErrors.time = 'Elegí un horario libre.';
-        } else if (form.date && !freeSlots.includes(form.time)) {
+        } else if (!freeSlots.includes(form.time)) {
             nextErrors.time = 'Ese horario ya no está disponible.';
+        }
+
+        if (loadingSlots || availabilityError) {
+            nextErrors.time = 'No se pudo verificar la disponibilidad.';
         }
 
         if (!form.reason.trim()) {
@@ -84,7 +136,8 @@ function ScheduleSessionModal({
             Number.isNaN(Number(form.amount)) ||
             Number(form.amount) < 0
         ) {
-            nextErrors.amount = 'El importe tiene que ser un número mayor o igual a 0.';
+            nextErrors.amount =
+                'El importe tiene que ser un número mayor o igual a 0.';
         }
 
         return nextErrors;
@@ -96,6 +149,7 @@ function ScheduleSessionModal({
         if (!treatment || saving) return;
 
         const validationErrors = validate();
+
         if (Object.keys(validationErrors).length > 0) {
             setErrors(validationErrors);
             return;
@@ -117,11 +171,13 @@ function ScheduleSessionModal({
             });
 
             toast.success('Sesión agendada.');
-            setSaving(false);
             onClose();
             onScheduled?.();
         } catch (err) {
-            toast.error(err.message || 'No se pudo agendar la sesión.');
+            toast.error(
+                err.message || 'No se pudo agendar la sesión.'
+            );
+        } finally {
             setSaving(false);
         }
     };
@@ -188,19 +244,34 @@ function ScheduleSessionModal({
                     value={form.time}
                     onChange={updateField('time')}
                     placeholder={
-                        form.date
-                            ? 'Elegí un horario libre'
-                            : 'Primero elegí la fecha'
+                        !form.date
+                            ? 'Primero elegí la fecha'
+                            : loadingSlots
+                              ? 'Consultando horarios...'
+                              : 'Elegí un horario libre'
                     }
-                    disabled={!form.date || freeSlots.length === 0}
+                    disabled={
+                        !form.date ||
+                        loadingSlots ||
+                        freeSlots.length === 0
+                    }
                     error={errors.time}
                 />
 
-                {form.date && freeSlots.length === 0 && (
+                {availabilityError && (
                     <p className="treatment-modal__notice">
-                        No hay horarios libres ese día. Probá con otra fecha.
+                        {availabilityError}
                     </p>
                 )}
+
+                {form.date &&
+                    !loadingSlots &&
+                    !availabilityError &&
+                    freeSlots.length === 0 && (
+                        <p className="treatment-modal__notice">
+                            No hay horarios libres ese día. Probá con otra fecha.
+                        </p>
+                    )}
 
                 <div className="treatment-modal__full">
                     <Input
