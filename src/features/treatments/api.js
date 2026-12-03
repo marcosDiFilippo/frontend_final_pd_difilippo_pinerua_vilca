@@ -1,5 +1,4 @@
 import api from '@/api/api';
-import treatmentsMock from './mocks/treatments.json';
 import { hydrateDateOffset } from '@/utils/dates';
 
 const API_READY = import.meta.env.VITE_API_READY === 'true';

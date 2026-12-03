@@ -1,5 +1,4 @@
 import api from '@/api/api';
-import appointmentsMock from './mocks/appointments.json';
 import { hydrateDateOffset } from '@/utils/dates';
 import { getFreeSlots } from './utils';
 

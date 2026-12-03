@@ -1,5 +1,4 @@
 import api from '@/api/api';
-import petsMock from './mocks/pets.json';
 
 const API_READY = import.meta.env.VITE_API_READY === 'true';
 const STORAGE_KEY = 'patasana_pets';
