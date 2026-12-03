@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/features/auth';
-import { changePassword, updateProfile } from '@/features/users';
+import { useAuth, changePassword, updateProfile } from '@/features/auth';
 import AppLayout from '@/components/AppLayout/AppLayout';
 import Badge from '@/components/Badge/Badge';
 import Button from '@/components/Button/Button';
@@ -56,7 +55,7 @@ const ROLE_INFO = {
 };
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 6;
+const MIN_PASSWORD_LENGTH = 8;
 
 const EMPTY_PASSWORD_FORM = { current: '', next: '', confirm: '' };
 
@@ -163,7 +162,11 @@ function ProfilePage() {
 
         try {
             setSavingPassword(true);
-            await changePassword(user.id, passwordForm.current, passwordForm.next);
+            await changePassword({
+                currentPassword: passwordForm.current,
+                newPassword: passwordForm.next,
+                confirmPassword: passwordForm.confirm,
+            });
             setPasswordForm(EMPTY_PASSWORD_FORM);
             toast.success('Tu contraseña se cambió. Usala la próxima vez que inicies sesión.');
         } catch (err) {
