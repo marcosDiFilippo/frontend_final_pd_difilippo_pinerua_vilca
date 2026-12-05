@@ -215,7 +215,7 @@ function ClientAppointmentsPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const canCancel = (a) =>

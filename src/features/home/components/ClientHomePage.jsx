@@ -133,7 +133,7 @@ function ClientHomePage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     if (loading) {

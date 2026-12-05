@@ -180,7 +180,7 @@ function VetHistoryPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const handleEditNotes = (appointment) => {

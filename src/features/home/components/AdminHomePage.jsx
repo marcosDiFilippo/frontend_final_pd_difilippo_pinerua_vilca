@@ -101,7 +101,7 @@ function AdminHomePage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     return (

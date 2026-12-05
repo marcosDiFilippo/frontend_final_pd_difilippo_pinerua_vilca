@@ -9,3 +9,4 @@ export {
   register,
   updateProfile,
 } from './api';
+export { default as Register } from './components/Register';

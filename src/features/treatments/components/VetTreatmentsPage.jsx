@@ -112,7 +112,7 @@ function VetTreatmentsPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const roleMeta = getRoleMeta(user.role);

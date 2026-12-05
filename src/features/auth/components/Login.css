@@ -62,3 +62,10 @@
         padding: 15vh var(--spacing-4, 1rem) var(--spacing-4, 1rem);
     }
 }
+
+.login-register {
+    margin-top: var(--space-4);
+    text-align: center;
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+}

@@ -208,7 +208,7 @@ function ClientPetsPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const columns = [

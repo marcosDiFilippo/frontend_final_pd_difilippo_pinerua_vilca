@@ -412,7 +412,7 @@ function Scheduler() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const goToPeriod = () => {

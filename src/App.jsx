@@ -1,6 +1,7 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { LandingPage } from '@/features/landing';
 import ToastProvider from '@/components/Toast/ToastProvider';
-import { AuthProvider, Login, ProtectedRoute, useAuth } from '@/features/auth';
+import { AuthProvider, Login, ProtectedRoute, Register, useAuth } from '@/features/auth';
 import { RoleHome, AdminHomePage } from '@/features/home';
 import { ClientPetsPage, VetPetsPage } from '@/features/pets';
 import { ClientAppointmentsPage, Scheduler, ReceptionistAppointmentsPage, AdminAppointmentsPage } from '@/features/appointments';
@@ -80,8 +81,9 @@ function App() {
       <ToastProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<Navigate to="/login" replace />} />
-            <Route path="/login" element={<Login />} />
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
 
             <Route
               path="/home"

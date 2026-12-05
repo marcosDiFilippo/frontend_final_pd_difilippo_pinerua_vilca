@@ -65,7 +65,7 @@ function AdminUsersPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const openCreate = () => {

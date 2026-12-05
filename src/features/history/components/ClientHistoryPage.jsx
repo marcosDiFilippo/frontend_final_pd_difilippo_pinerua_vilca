@@ -124,7 +124,7 @@ function ClientHistoryPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const hasFilters = filters.from || filters.to || filters.treatment;

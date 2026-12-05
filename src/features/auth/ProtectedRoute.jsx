@@ -20,7 +20,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
     }
 
     if (!isLoggedIn) {
-        return <Navigate to="/login" replace />;
+        return <Navigate to="/" replace />;
     }
 
     if (allowedRoles && !allowedRoles.includes(user.role)) {

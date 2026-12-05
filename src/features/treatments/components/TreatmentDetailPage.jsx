@@ -198,7 +198,7 @@ function TreatmentDetailPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const handleCancelTreatment = async () => {

@@ -57,7 +57,7 @@ function AdminTreatmentsPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const getPetName = (petId) =>

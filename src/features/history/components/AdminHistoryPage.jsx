@@ -152,7 +152,7 @@ function AdminHistoryPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const renderTimeline = () => {

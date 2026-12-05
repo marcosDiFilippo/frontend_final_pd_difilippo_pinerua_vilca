@@ -50,7 +50,7 @@ function AdminAppointmentsPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const getPetName = (petId) => {

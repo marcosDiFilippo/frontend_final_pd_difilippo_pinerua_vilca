@@ -1,0 +1,89 @@
+.register-page {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: var(--space-6);
+    background:
+            radial-gradient(circle at 15% 20%, rgb(232 145 58 / 20%), transparent 40%),
+            radial-gradient(circle at 85% 80%, rgb(62 85 104 / 15%), transparent 45%),
+            var(--color-primary-light);
+}
+
+.register-page .card {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 560px;
+    padding: var(--space-6);
+    box-shadow: var(--shadow-lg);
+}
+
+.register-page .card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+}
+
+.register-intro {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}
+
+.register-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+}
+
+.register-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+.register-form button[type="submit"] {
+    width: 100%;
+    margin-top: var(--space-2);
+}
+
+.register-error {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-left: 3px solid var(--color-danger);
+    border-radius: 6px;
+    background: var(--color-danger-soft);
+    color: var(--color-danger-text);
+    font-size: var(--font-size-sm);
+}
+
+.register-footer {
+    margin-top: var(--space-5);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-align: center;
+}
+
+@media (max-width: 520px) {
+    .register-page {
+        align-items: flex-start;
+        padding: 8vh var(--space-4) var(--space-4);
+    }
+
+    .register-page .card {
+        padding: var(--space-4);
+    }
+
+    .register-row {
+        grid-template-columns: 1fr;
+    }
+}

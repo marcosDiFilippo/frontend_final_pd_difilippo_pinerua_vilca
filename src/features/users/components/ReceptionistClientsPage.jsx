@@ -56,7 +56,7 @@ function ReceptionistClientsPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const clients = users.filter((item) => item.role === 'client');

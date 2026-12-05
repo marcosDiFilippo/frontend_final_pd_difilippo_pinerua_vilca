@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { login as loginRequest } from '../api';
 import Input from '@/components/Input/Input';
@@ -66,6 +66,10 @@ function Login() {
                         Iniciar sesión
                     </Button>
                 </form>
+
+                <p className="login-register">
+                    ¿No tenés cuenta? <Link to="/register">Creá tu cuenta</Link>
+                </p>
             </Card>
         </div>
     );

@@ -132,7 +132,7 @@ function ReceptionistAppointmentsPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     const columns = [
