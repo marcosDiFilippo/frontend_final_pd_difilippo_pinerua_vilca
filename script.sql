@@ -1,22 +1,9 @@
--- =====================================================================
--- PataSana — Esquema de base de datos MySQL
--- =====================================================================
--- Motor: MySQL 8.0+ / InnoDB
--- Codificación: utf8mb4
---
--- Este script crea la estructura de la base de datos. No incluye los datos
--- iniciales de los mocks; esos se migran en un seed aparte.
---
--- Reglas de negocio que se validan en el backend o con triggers:
---   * El dueño de una mascota debe tener rol client.
---   * El veterinario de turnos y tratamientos debe tener rol veterinarian.
---   * Los pagos solo pueden ser registrados por receptionist o admin.
---   * Un turno con treatment_id debe pertenecer a la misma mascota y veterinario.
---   * No se pueden superar las sesiones totales de un tratamiento.
---   * La suma de pagos no debe superar el importe del turno.
---   * Al cancelar un tratamiento se cancelan sus sesiones activas.
---   * Al completar la última sesión, el tratamiento pasa a completed.
--- =====================================================================
+-- PataSana - Esquema de base de datos y datos de demostración
+-- Motor: MySQL 8.0.16+ (InnoDB)
+-- La autenticación web usa JWT propio y contraseñas bcrypt.
+-- ADVERTENCIA: al final del script se cargan datos de demostración y se
+-- limpian pagos, turnos, tratamientos y mascotas existentes. No ejecutar
+-- este script sobre una base de producción.
 
 CREATE DATABASE IF NOT EXISTS patasana
   CHARACTER SET utf8mb4
@@ -24,247 +11,338 @@ CREATE DATABASE IF NOT EXISTS patasana
 
 USE patasana;
 
-SET NAMES utf8mb4;
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    password_hash VARCHAR(255) NOT NULL COMMENT 'Hash bcrypt para autenticación web',
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    phone VARCHAR(30) NULL,
+    role ENUM('client', 'veterinarian', 'receptionist', 'admin') NOT NULL DEFAULT 'client',
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
--- ---------------------------------------------------------------------
--- Roles
--- ---------------------------------------------------------------------
-CREATE TABLE roles (
-  id TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(20) NOT NULL,
-  CONSTRAINT uq_roles_name UNIQUE (name),
-  CONSTRAINT chk_roles_name CHECK (
-    name IN ('client', 'veterinarian', 'receptionist', 'admin')
-  )
+    CONSTRAINT pk_users PRIMARY KEY (id),
+    CONSTRAINT uq_users_email UNIQUE (email)
 ) ENGINE=InnoDB;
 
--- ---------------------------------------------------------------------
--- Usuarios
--- ---------------------------------------------------------------------
-CREATE TABLE users (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  first_name VARCHAR(60) NOT NULL,
-  last_name VARCHAR(60) NOT NULL,
-  email VARCHAR(120) NOT NULL,
-  -- En producción guardar un hash (bcrypt/argon2), nunca texto plano.
-  password_hash VARCHAR(255) NOT NULL,
-  phone VARCHAR(20) NOT NULL,
-  role_id TINYINT UNSIGNED NOT NULL,
-  active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT uq_users_email UNIQUE (email),
-  CONSTRAINT fk_users_role
-    FOREIGN KEY (role_id) REFERENCES roles(id)
-    ON UPDATE CASCADE
-    ON DELETE RESTRICT,
-  CONSTRAINT chk_users_email CHECK (email LIKE '%_@_%._%'),
-  CONSTRAINT chk_users_phone CHECK (phone REGEXP '^[0-9]{8,15}$')
+CREATE TABLE IF NOT EXISTS auth_tokens (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id BIGINT UNSIGNED NOT NULL,
+    jti CHAR(36) NOT NULL,
+    token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    token_type ENUM('access', 'refresh') NOT NULL DEFAULT 'access',
+    expires_at DATETIME NOT NULL,
+    revoked_at DATETIME NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME NULL,
+    user_agent VARCHAR(255) NULL,
+    ip VARCHAR(45) NULL,
+
+    CONSTRAINT pk_auth_tokens PRIMARY KEY (id),
+    CONSTRAINT uq_auth_tokens_jti UNIQUE (jti),
+    CONSTRAINT uq_auth_tokens_hash UNIQUE (token_hash),
+    CONSTRAINT fk_auth_tokens_user
+        FOREIGN KEY (user_id) REFERENCES users(id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+
+    INDEX idx_auth_tokens_user (user_id),
+    INDEX idx_auth_tokens_expires (expires_at),
+    INDEX idx_auth_tokens_revoked (revoked_at)
 ) ENGINE=InnoDB;
 
--- ---------------------------------------------------------------------
--- Mascotas
--- ---------------------------------------------------------------------
-CREATE TABLE pets (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  owner_id INT UNSIGNED NOT NULL,
-  name VARCHAR(60) NOT NULL,
-  species ENUM('dog', 'cat', 'bird', 'rodent', 'other') NOT NULL,
-  breed VARCHAR(60) NULL,
-  sex ENUM('male', 'female') NOT NULL,
-  birth_date DATE NOT NULL,
-  weight DECIMAL(5,2) NOT NULL,
-  active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_pets_owner
-    FOREIGN KEY (owner_id) REFERENCES users(id)
-    ON UPDATE CASCADE
-    ON DELETE RESTRICT,
-  CONSTRAINT chk_pets_weight CHECK (weight > 0),
-  CONSTRAINT chk_pets_name CHECK (CHAR_LENGTH(TRIM(name)) > 0)
+CREATE TABLE IF NOT EXISTS pets (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    owner_id BIGINT UNSIGNED NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    species VARCHAR(50) NOT NULL,
+    breed VARCHAR(100) NULL,
+    sex ENUM('male', 'female', 'unknown') NOT NULL DEFAULT 'unknown',
+    birth_date DATE NULL,
+    weight DECIMAL(6,2) NULL COMMENT 'Peso expresado en kilogramos',
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT pk_pets PRIMARY KEY (id),
+    CONSTRAINT fk_pets_owner
+        FOREIGN KEY (owner_id) REFERENCES users(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT chk_pets_weight CHECK (weight IS NULL OR weight > 0),
+    INDEX idx_pets_owner_id (owner_id),
+    INDEX idx_pets_active (active)
 ) ENGINE=InnoDB;
 
--- ---------------------------------------------------------------------
--- Tratamientos
--- ---------------------------------------------------------------------
-CREATE TABLE treatments (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  pet_id INT UNSIGNED NOT NULL,
-  veterinarian_id INT UNSIGNED NOT NULL,
-  name VARCHAR(100) NOT NULL,
-  notes TEXT NULL,
-  total_sessions SMALLINT UNSIGNED NOT NULL,
-  start_date DATE NOT NULL,
-  status ENUM('active', 'completed', 'cancelled') NOT NULL DEFAULT 'active',
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_treatments_pet
-    FOREIGN KEY (pet_id) REFERENCES pets(id)
-    ON UPDATE CASCADE
-    ON DELETE RESTRICT,
-  CONSTRAINT fk_treatments_vet
-    FOREIGN KEY (veterinarian_id) REFERENCES users(id)
-    ON UPDATE CASCADE
-    ON DELETE RESTRICT,
-  CONSTRAINT chk_treatments_total CHECK (total_sessions >= 1),
-  CONSTRAINT chk_treatments_name CHECK (CHAR_LENGTH(TRIM(name)) > 0)
+CREATE TABLE IF NOT EXISTS treatments (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    pet_id BIGINT UNSIGNED NOT NULL,
+    veterinarian_id BIGINT UNSIGNED NOT NULL,
+    name VARCHAR(150) NOT NULL,
+    notes TEXT NULL,
+    total_sessions INT UNSIGNED NOT NULL,
+    start_date DATE NOT NULL,
+    status ENUM('active', 'completed', 'cancelled') NOT NULL DEFAULT 'active',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT pk_treatments PRIMARY KEY (id),
+    CONSTRAINT fk_treatments_pet
+        FOREIGN KEY (pet_id) REFERENCES pets(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_treatments_veterinarian
+        FOREIGN KEY (veterinarian_id) REFERENCES users(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT chk_treatments_total_sessions CHECK (total_sessions > 0),
+
+    INDEX idx_treatments_pet_id (pet_id),
+    INDEX idx_treatments_veterinarian_id (veterinarian_id),
+    INDEX idx_treatments_status (status)
 ) ENGINE=InnoDB;
 
--- ---------------------------------------------------------------------
--- Turnos y sesiones de tratamiento
--- ---------------------------------------------------------------------
-CREATE TABLE appointments (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  pet_id INT UNSIGNED NOT NULL,
-  veterinarian_id INT UNSIGNED NOT NULL,
-  treatment_id INT UNSIGNED NULL,
-  appointment_date DATE NOT NULL,
-  appointment_time TIME NOT NULL,
-  reason VARCHAR(200) NOT NULL,
-  status ENUM('pending', 'confirmed', 'completed', 'cancelled')
-    NOT NULL DEFAULT 'pending',
-  amount DECIMAL(10,2) NOT NULL DEFAULT 0,
-  notes TEXT NULL,
-  -- Se usa para impedir dos turnos activos del mismo veterinario
-  -- en la misma fecha y hora. Los cancelados quedan con NULL y no
-  -- bloquean el horario.
-  active_slot TINYINT GENERATED ALWAYS AS (
-    CASE WHEN status <> 'cancelled' THEN 1 ELSE NULL END
-  ) STORED,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_appointments_pet
-    FOREIGN KEY (pet_id) REFERENCES pets(id)
-    ON UPDATE CASCADE
-    ON DELETE RESTRICT,
-  CONSTRAINT fk_appointments_vet
-    FOREIGN KEY (veterinarian_id) REFERENCES users(id)
-    ON UPDATE CASCADE
-    ON DELETE RESTRICT,
-  CONSTRAINT fk_appointments_treatment
-    FOREIGN KEY (treatment_id) REFERENCES treatments(id)
-    ON UPDATE CASCADE
-    ON DELETE RESTRICT,
-  CONSTRAINT chk_appointments_amount CHECK (amount >= 0),
-  CONSTRAINT chk_appointments_reason CHECK (CHAR_LENGTH(TRIM(reason)) > 0),
-  CONSTRAINT chk_appointments_time CHECK (
-    TIME_TO_SEC(appointment_time) BETWEEN 32400 AND 63000
-    AND SECOND(appointment_time) = 0
-    AND MINUTE(appointment_time) IN (0, 30)
-  ),
-  CONSTRAINT uq_appointments_slot
-    UNIQUE (veterinarian_id, appointment_date, appointment_time, active_slot)
+CREATE TABLE IF NOT EXISTS appointments (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    pet_id BIGINT UNSIGNED NOT NULL,
+    veterinarian_id BIGINT UNSIGNED NOT NULL,
+    treatment_id BIGINT UNSIGNED NULL,
+    appointment_date DATE NOT NULL,
+    appointment_time TIME NOT NULL,
+    duration_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 30
+        COMMENT 'Duración del turno en minutos; múltiplo de 30',
+    reason VARCHAR(255) NOT NULL,
+    status ENUM('pending', 'confirmed', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
+    amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    notes TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT pk_appointments PRIMARY KEY (id),
+    CONSTRAINT fk_appointments_pet
+        FOREIGN KEY (pet_id) REFERENCES pets(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_appointments_veterinarian
+        FOREIGN KEY (veterinarian_id) REFERENCES users(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_appointments_treatment
+        FOREIGN KEY (treatment_id) REFERENCES treatments(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT chk_appointments_amount CHECK (amount >= 0),
+    CONSTRAINT chk_appointments_duration CHECK (
+        duration_minutes BETWEEN 30 AND 510
+        AND MOD(duration_minutes, 30) = 0
+    ),
+    CONSTRAINT chk_appointments_schedule CHECK (
+        TIME_TO_SEC(appointment_time) BETWEEN 32400 AND 63000
+        AND SECOND(appointment_time) = 0
+        AND MINUTE(appointment_time) IN (0, 30)
+        AND TIME_TO_SEC(appointment_time) + (duration_minutes * 60) <= 63000
+    ),
+
+    INDEX idx_appointments_pet_id (pet_id),
+    INDEX idx_appointments_vet_schedule (veterinarian_id, appointment_date, appointment_time),
+    INDEX idx_appointments_treatment_id (treatment_id),
+    INDEX idx_appointments_status_date (status, appointment_date)
 ) ENGINE=InnoDB;
 
--- ---------------------------------------------------------------------
--- Pagos
--- ---------------------------------------------------------------------
-CREATE TABLE payments (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  appointment_id INT UNSIGNED NOT NULL,
-  amount DECIMAL(10,2) NOT NULL,
-  method ENUM('cash', 'transfer', 'card') NOT NULL,
-  payment_date DATE NOT NULL,
-  registered_by_id INT UNSIGNED NOT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_payments_appointment
-    FOREIGN KEY (appointment_id) REFERENCES appointments(id)
-    ON UPDATE CASCADE
-    ON DELETE RESTRICT,
-  CONSTRAINT fk_payments_user
-    FOREIGN KEY (registered_by_id) REFERENCES users(id)
-    ON UPDATE CASCADE
-    ON DELETE RESTRICT,
-  CONSTRAINT chk_payments_amount CHECK (amount > 0)
+CREATE TABLE IF NOT EXISTS payments (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    appointment_id BIGINT UNSIGNED NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    method ENUM('cash', 'transfer', 'card') NOT NULL,
+    payment_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    registered_by_id BIGINT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT pk_payments PRIMARY KEY (id),
+    CONSTRAINT fk_payments_appointment
+        FOREIGN KEY (appointment_id) REFERENCES appointments(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_payments_registered_by
+        FOREIGN KEY (registered_by_id) REFERENCES users(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT chk_payments_amount CHECK (amount > 0),
+
+    INDEX idx_payments_appointment_id (appointment_id),
+    INDEX idx_payments_registered_by_id (registered_by_id),
+    INDEX idx_payments_payment_date (payment_date)
 ) ENGINE=InnoDB;
 
--- ---------------------------------------------------------------------
--- Índices de consulta
--- ---------------------------------------------------------------------
-CREATE INDEX idx_users_role_active
-  ON users(role_id, active);
+-- -----------------------------------------------------------------------------
+-- Usuario administrador inicial de demostracion.
+-- Email: admin@patasana.com
+-- Contrasena: Admin1234
+-- Cambiar la contrasena en un entorno real.
+-- -----------------------------------------------------------------------------
+INSERT IGNORE INTO users
+    (password_hash, first_name, last_name, email, phone, role, active)
+VALUES
+    ('$2b$12$tKQlImGVicvYMfRImsgw3eZRIdwv8f6lQxrUFzxs/JnoXyBZckWjy',
+     'Admin', 'PataSana', 'admin@patasana.com', NULL, 'admin', TRUE);
 
-CREATE INDEX idx_pets_owner_active
-  ON pets(owner_id, active);
+UPDATE users
+SET password_hash = '$2b$12$tKQlImGVicvYMfRImsgw3eZRIdwv8f6lQxrUFzxs/JnoXyBZckWjy',
+    first_name = 'Admin',
+    last_name = 'PataSana',
+    role = 'admin',
+    active = TRUE
+WHERE email = 'admin@patasana.com';
+--
+-- La fecha de nacimiento, si se informa, no debe ser futura; validar en el backend.
+-- Nota de negocio:
+-- Cada turno ocupa el intervalo [appointment_time, appointment_time + duration_minutes).
+-- La disponibilidad debe validarse en el backend dentro de una transacción,
+-- bloqueando los turnos del veterinario para la fecha y rechazando solapamientos.
+-- Los turnos cancelados no bloquean.
+-- El índice de agenda no reemplaza la validación de intervalos.
+-- La FK asegura que el veterinario exista, pero el backend también debe
+-- verificar que su rol sea 'veterinarian'.
+--
+-- El historial clínico no tiene tabla propia: se obtiene consultando
+-- appointments (principalmente status = 'completed') y treatments por pet_id.
+--
+-- Validación de solapamiento (ejecutar dentro de una transacción):
+-- SELECT id
+--   FROM appointments
+--  WHERE veterinarian_id = ?
+--    AND appointment_date = ?
+--    AND status <> 'cancelled'
+--    AND appointment_time < :nuevo_fin
+--    AND ADDTIME(appointment_time, SEC_TO_TIME(duration_minutes * 60)) > :nuevo_inicio
+--  FOR UPDATE;
 
-CREATE INDEX idx_treatments_pet
-  ON treatments(pet_id);
+-- -----------------------------------------------------------------------------
+-- Migración para bases existentes (ejecutar una sola vez si la tabla ya existe).
+-- El CREATE TABLE IF NOT EXISTS no agrega columnas a tablas ya creadas.
+-- -----------------------------------------------------------------------------
+-- ALTER TABLE appointments
+--     ADD COLUMN duration_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 30
+--         COMMENT 'Duración del turno en minutos; múltiplo de 30'
+--         AFTER appointment_time;
 
-CREATE INDEX idx_treatments_vet_status
-  ON treatments(veterinarian_id, status);
+-- ALTER TABLE appointments
+--     ADD CONSTRAINT chk_appointments_duration CHECK (
+--         duration_minutes BETWEEN 30 AND 510
+--         AND MOD(duration_minutes, 30) = 0
+--     );
 
-CREATE INDEX idx_appointments_pet
-  ON appointments(pet_id);
+-- ALTER TABLE appointments
+--     ADD CONSTRAINT chk_appointments_schedule CHECK (
+--         TIME_TO_SEC(appointment_time) BETWEEN 32400 AND 63000
+--         AND SECOND(appointment_time) = 0
+--         AND MINUTE(appointment_time) IN (0, 30)
+--         AND TIME_TO_SEC(appointment_time) + (duration_minutes * 60) <= 63000
+--     );
 
-CREATE INDEX idx_appointments_date
-  ON appointments(appointment_date, appointment_time);
+-- -----------------------------------------------------------------------------
+-- Migración para bases existentes: eliminar Firebase.
+-- Ejecutar una sola vez el archivo migrations/2026-12-04-remove-firebase.sql.
+-- No ejecutar si la base se creó con este script.
+-- -----------------------------------------------------------------------------
 
-CREATE INDEX idx_appointments_status
-  ON appointments(status);
+-- =============================================================================
+-- DATOS DE DEMOSTRACIÓN
+-- Se cargan al final para que una única importación deje la base lista.
+-- ADVERTENCIA: limpia pagos, turnos, tratamientos, mascotas y usuarios demo.
+-- No ejecutar este script sobre una base de producción.
+-- =============================================================================
 
-CREATE INDEX idx_appointments_treatment
-  ON appointments(treatment_id);
+-- Datos de demostración.
+-- ADVERTENCIA: limpia pagos, turnos, tratamientos, mascotas y usuarios demo.
+-- No ejecutar sobre una base de producción.
 
-CREATE INDEX idx_payments_appointment
-  ON payments(appointment_id);
+-- DELETE FROM payments;
+-- DELETE FROM appointments;
+-- DELETE FROM treatments;
+-- DELETE FROM pets;
+-- DELETE FROM users
+-- WHERE email IN (
+--              'cliente@patasana.com',
+--              'veterinario@patasana.com',
+--              'recepcion@patasana.com'
+--   );
 
-CREATE INDEX idx_payments_date
-  ON payments(payment_date);
+-- Usuarios demo. Password para los tres: 123456
+INSERT INTO users
+(id, password_hash, first_name, last_name, email, phone, role, active)
+VALUES
+    (2, '$2b$12$z35TYDSso9rXfoEdgWP5wuyVFY.8YkMKhY3GpI4YhFsR7q5teXoJW',
+     'Daniela', 'Pinerua', 'cliente@patasana.com', '1155550001', 'client', TRUE),
+    (3, '$2b$12$8wM.ed6ff12MpeJL1QJ3eOPjvhmSXmfymOL2eNtMUwXmU9EJcYk9q',
+     'Marcos', 'Di Filippo', 'veterinario@patasana.com', '1155550002', 'veterinarian', TRUE),
+    (4, '$2b$12$osvo0QH0NYa5aQQmkrKgFegQbgaKfXhC3.WQ2db3tFxYYERHt8FWW',
+     'Gianluca', 'Vilca', 'recepcion@patasana.com', '1155550003', 'receptionist', TRUE);
 
-CREATE INDEX idx_payments_registered_by
-  ON payments(registered_by_id);
+-- Mascotas del cliente (id 2)
+INSERT INTO pets
+(id, owner_id, name, species, breed, sex, birth_date, weight, active)
+VALUES
+    (1, 2, 'Luna',  'dog',  'Labrador', 'female', '2019-04-12', 28.5, TRUE),
+    (2, 2, 'Milo',  'cat',  'Siames',   'male',   '2021-08-03', 4.2,  TRUE),
+    (3, 2, 'Toby',  'dog',  'Beagle',   'male',   '2017-01-20', 12.1, TRUE),
+    (4, 2, 'Kiwi',  'bird', 'Cotorra',  'female', '2022-06-15', 0.4,  TRUE),
+    (5, 2, 'Nala',  'cat',  'Persa',    'female', '2020-11-09', 3.8,  TRUE),
+    (6, 2, 'Rocky', 'dog',  'Bulldog',  'male',   '2018-02-25', 22.0, TRUE),
+    (7, 2, 'Simba', 'cat',  'Naranja',  'male',   '2016-09-30', 5.1,  TRUE),
+    (8, 2, 'Coco',  'dog',  'Caniche',  'female', '2023-01-10', 6.4,  TRUE);
 
--- ---------------------------------------------------------------------
--- Datos mínimos: roles
--- ---------------------------------------------------------------------
-INSERT INTO roles (name) VALUES
-  ('client'),
-  ('veterinarian'),
-  ('receptionist'),
-  ('admin');
+-- Tratamientos del veterinario (id 3)
+INSERT INTO treatments
+(id, pet_id, veterinarian_id, name, notes, total_sessions, start_date, status)
+VALUES
+    (1, 3, 3, 'Rehabilitacion de cadera', 'Fisioterapia semanal.', 6,
+     DATE_ADD(CURDATE(), INTERVAL -21 DAY), 'active'),
+    (2, 2, 3, 'Tratamiento dermatologico', 'Control de alergia en la piel.', 4,
+     DATE_ADD(CURDATE(), INTERVAL -7 DAY), 'active'),
+    (3, 5, 3, 'Recuperacion post quirurgica', 'Control tras cirugia.', 1,
+     DATE_ADD(CURDATE(), INTERVAL -60 DAY), 'completed'),
+    (4, 7, 3, 'Control cardiaco', 'Seguimiento de soplo leve.', 5,
+     DATE_ADD(CURDATE(), INTERVAL -35 DAY), 'active');
 
--- ---------------------------------------------------------------------
--- Vista de historial clínico
--- El historial no es una tabla: se deriva de los turnos completados.
--- ---------------------------------------------------------------------
-CREATE OR REPLACE VIEW v_clinical_history AS
-SELECT
-  a.id AS appointment_id,
-  a.appointment_date,
-  a.appointment_time,
-  a.reason,
-  a.notes,
-  a.amount,
-  p.id AS pet_id,
-  p.name AS pet_name,
-  CONCAT(o.first_name, ' ', o.last_name) AS owner_name,
-  CONCAT(v.first_name, ' ', v.last_name) AS veterinarian_name,
-  t.id AS treatment_id,
-  t.name AS treatment_name
-FROM appointments a
-JOIN pets p ON p.id = a.pet_id
-JOIN users o ON o.id = p.owner_id
-JOIN users v ON v.id = a.veterinarian_id
-LEFT JOIN treatments t ON t.id = a.treatment_id
-WHERE a.status = 'completed';
+-- Turnos
+INSERT INTO appointments
+(id, pet_id, veterinarian_id, treatment_id, appointment_date, appointment_time,
+ duration_minutes, reason, status, amount, notes)
+VALUES
+    (1, 1, 3, NULL, DATE_ADD(CURDATE(), INTERVAL -120 DAY), '09:00:00', 30,
+     'Vacunacion anual', 'completed', 9000, 'Se aplica vacuna sextuple.'),
+    (2, 8, 3, NULL, DATE_ADD(CURDATE(), INTERVAL -110 DAY), '10:30:00', 30,
+     'Control general', 'completed', 10000, 'Buen estado general.'),
+    (3, 6, 3, NULL, DATE_ADD(CURDATE(), INTERVAL -100 DAY), '11:00:00', 30,
+     'Limpieza de oidos', 'completed', 8000, 'Leve otitis, se indican gotas.'),
+    (4, 7, 3, NULL, DATE_ADD(CURDATE(), INTERVAL -95 DAY), '15:00:00', 30,
+     'Control de peso', 'completed', 7000, 'Peso adecuado.'),
+    (5, 5, 3, NULL, DATE_ADD(CURDATE(), INTERVAL -90 DAY), '09:30:00', 30,
+     'Control geriatrico', 'completed', 11000, 'Se detecta soplo leve.'),
+    (6, 3, 3, 1, DATE_ADD(CURDATE(), INTERVAL -30 DAY), '10:00:00', 30,
+     'Sesion de rehabilitacion', 'completed', 10000, 'Buena evolucion.'),
+    (7, 2, 3, 2, DATE_ADD(CURDATE(), INTERVAL -20 DAY), '11:30:00', 30,
+     'Control dermatologico', 'completed', 9500, 'Mejora parcial.'),
+    (8, 3, 3, 1, DATE_ADD(CURDATE(), INTERVAL -15 DAY), '10:00:00', 30,
+     'Sesion de rehabilitacion', 'completed', 10000, 'Continua tratamiento.'),
+    (9, 5, 3, 3, DATE_ADD(CURDATE(), INTERVAL -50 DAY), '16:00:00', 30,
+     'Control post quirurgico', 'completed', 12000, 'Sin complicaciones.'),
+    (10, 3, 3, 1, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '10:00:00', 30,
+     'Sesion de rehabilitacion', 'confirmed', 10000, NULL),
+    (11, 2, 3, 2, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '11:30:00', 30,
+     'Control dermatologico', 'pending', 9500, NULL),
+    (12, 7, 3, 4, DATE_ADD(CURDATE(), INTERVAL 5 DAY), '15:30:00', 30,
+     'Control cardiaco', 'confirmed', 11000, NULL),
+    (13, 1, 3, NULL, DATE_ADD(CURDATE(), INTERVAL 7 DAY), '09:00:00', 30,
+     'Control general', 'pending', 10000, NULL),
+    (14, 6, 3, NULL, DATE_ADD(CURDATE(), INTERVAL 10 DAY), '09:30:00', 30,
+     'Vacunacion', 'confirmed', 8000, NULL);
 
--- ---------------------------------------------------------------------
--- Vista de saldo por turno
--- ---------------------------------------------------------------------
-CREATE OR REPLACE VIEW v_appointment_balance AS
-SELECT
-  a.id AS appointment_id,
-  a.amount AS billed_amount,
-  COALESCE(SUM(p.amount), 0) AS paid_amount,
-  a.amount - COALESCE(SUM(p.amount), 0) AS balance
-FROM appointments a
-LEFT JOIN payments p ON p.appointment_id = a.id
-WHERE a.status = 'completed'
-GROUP BY a.id, a.amount;
+-- Pagos registrados por recepcion (id 4)
+INSERT INTO payments
+(id, appointment_id, amount, method, payment_date, registered_by_id)
+VALUES
+    (1, 1, 9000,  'cash',     DATE_ADD(NOW(), INTERVAL -120 DAY), 4),
+    (2, 2, 10000, 'transfer', DATE_ADD(NOW(), INTERVAL -110 DAY), 4),
+    (3, 3, 8000,  'card',     DATE_ADD(NOW(), INTERVAL -100 DAY), 4),
+    (4, 4, 7000,  'cash',     DATE_ADD(NOW(), INTERVAL -95 DAY),  4),
+    (5, 5, 5000,  'cash',     DATE_ADD(NOW(), INTERVAL -90 DAY),  4),
+    (6, 6, 10000, 'transfer', DATE_ADD(NOW(), INTERVAL -30 DAY),  4),
+    (7, 7, 9500,  'card',     DATE_ADD(NOW(), INTERVAL -20 DAY),  4),
+    (8, 8, 10000, 'cash',     DATE_ADD(NOW(), INTERVAL -15 DAY),  4),
+    (9, 9, 12000, 'transfer', DATE_ADD(NOW(), INTERVAL -50 DAY),  4);
