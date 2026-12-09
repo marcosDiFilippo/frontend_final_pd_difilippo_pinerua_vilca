@@ -1,6 +1,7 @@
 export {
     createUser,
     getUsers,
+    getVeterinarians,
     updateUser,
 } from './api';
 

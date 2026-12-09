@@ -4,7 +4,7 @@ import { useAuth } from '@/features/auth';
 import { getAppointments } from '@/features/appointments';
 import { getTreatments } from '@/features/treatments';
 import { getPets } from '@/features/pets';
-import { getUsers } from '@/features/users';
+import { getVeterinarians } from '@/features/users';
 import { getPayments } from '@/features/payments';
 import { toISODate } from '@/utils/dates';
 import AppLayout from '@/components/AppLayout/AppLayout';
@@ -52,7 +52,7 @@ function ClientHomePage() {
     const [treatments, setTreatments] = useState([]);
     const [payments, setPayments] = useState([]);
     const [pets, setPets] = useState([]);
-    const [users, setUsers] = useState([]);
+    const [vets, setVets] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -64,15 +64,15 @@ function ClientHomePage() {
             getTreatments(),
             getPayments(),
             getPets(),
-            getUsers(),
+            getVeterinarians(),
         ])
-            .then(([appointmentsData, treatmentsData, paymentsData, petsData, usersData]) => {
+            .then(([appointmentsData, treatmentsData, paymentsData, petsData, vetsData]) => {
                 if (!active) return;
                 setAppointments(appointmentsData);
                 setTreatments(treatmentsData);
                 setPayments(paymentsData);
                 setPets(petsData);
-                setUsers(usersData);
+                setVets(vetsData);
             })
             .catch((err) => {
                 if (active) setError(err.message);
@@ -97,7 +97,7 @@ function ClientHomePage() {
 
     const getPetName = (petId) => myPets.find((p) => p.id === petId)?.name ?? 'Sin datos';
     const getVetName = (vetId) => {
-        const vet = users.find((u) => u.id === vetId);
+        const vet = vets.find((v) => v.id === vetId);
         return vet ? `Dr. ${vet.firstName} ${vet.lastName}` : 'Sin asignar';
     };
 

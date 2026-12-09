@@ -1,6 +1,22 @@
 import api from '@/api/api';
 
 /**
+ * Devuelve los veterinarios activos.
+ *
+ * GET /veterinarians está permitido para todos los roles autenticados.
+ *
+ * @returns {Promise<Array<object>>}
+ */
+export async function getVeterinarians() {
+    const { data } = await api.get('/veterinarians');
+
+    return data.data.map((vet) => ({
+        ...vet,
+        role: 'veterinarian',
+    }));
+}
+
+/**
  * Devuelve el directorio de usuarios y veterinarios.
  *
  * GET /users: devuelve los usuarios permitidos para el rol autenticado.

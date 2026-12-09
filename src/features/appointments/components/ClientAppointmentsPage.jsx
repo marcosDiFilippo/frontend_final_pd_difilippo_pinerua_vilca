@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { getPets } from '@/features/pets';
-import { getUsers } from '@/features/users';
+import { getVeterinarians } from '@/features/users';
 import {
     createAppointment,
     getAppointments,
@@ -75,14 +75,14 @@ function ClientAppointmentsPage() {
     const loadData = useCallback(async () => {
         try {
             setLoading(true);
-            const [allAppointments, allPets, allUsers] = await Promise.all([
+            const [allAppointments, allPets, allVets] = await Promise.all([
                 getAppointments(),
                 getPets(),
-                getUsers(),
+                getVeterinarians(),
             ]);
             setAppointments(allAppointments);
             setMyPets(allPets.filter((p) => p.ownerId === user.id && p.active));
-            setVets(allUsers.filter((u) => u.role === 'veterinarian' && u.active));
+            setVets(allVets.filter((v) => v.active));
             setLoadError('');
         } catch (err) {
             setLoadError(err.message);

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { getAppointments, updateAppointment } from '@/features/appointments';
 import { getPets } from '@/features/pets';
-import { getUsers } from '@/features/users';
+import { getUsers, getVeterinarians } from '@/features/users';
 import { getTreatments, updateTreatment } from '../api';
 import {
     APPOINTMENT_STATUS,
@@ -107,13 +107,15 @@ function TreatmentDetailPage() {
         setNotFound(false);
         setForbidden(false);
 
+        const isClient = user.role === 'client';
+
         try {
-            const [allTreatments, allAppointments, allPets, allUsers] =
+            const [allTreatments, allAppointments, allPets, allPeople] =
                 await Promise.all([
                     getTreatments(),
                     getAppointments(),
                     getPets(),
-                    getUsers(),
+                    isClient ? getVeterinarians() : getUsers(),
                 ]);
 
             const foundTreatment = allTreatments.find(
@@ -152,14 +154,19 @@ function TreatmentDetailPage() {
                 return;
             }
 
-            const foundOwner = foundPet
-                ? allUsers.find(
-                      (item) => Number(item.id) === Number(foundPet.ownerId)
-                  ) ?? null
-                : null;
+            let foundOwner = null;
+
+            if (isClient) {
+                foundOwner = user;
+            } else if (foundPet) {
+                foundOwner =
+                    allPeople.find(
+                        (item) => Number(item.id) === Number(foundPet.ownerId)
+                    ) ?? null;
+            }
 
             const foundVet =
-                allUsers.find(
+                allPeople.find(
                     (item) =>
                         Number(item.id) ===
                         Number(foundTreatment.veterinarianId)
@@ -190,7 +197,7 @@ function TreatmentDetailPage() {
         } finally {
             setLoading(false);
         }
-    }, [treatmentId, user.id, user.role]);
+    }, [treatmentId, user]);
 
     useEffect(() => {
         loadData();

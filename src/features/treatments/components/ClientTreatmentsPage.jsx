@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { getAppointments } from '@/features/appointments';
 import { getPets } from '@/features/pets';
-import { getUsers } from '@/features/users';
+import { getVeterinarians } from '@/features/users';
 import { getTreatments } from '../api';
 import {
     TREATMENT_STATUS,
@@ -38,12 +38,12 @@ function ClientTreatmentsPage() {
     const loadData = useCallback(async () => {
         try {
             setLoading(true);
-            const [allTreatments, allAppointments, allPets, allUsers] =
+            const [allTreatments, allAppointments, allPets, allVets] =
                 await Promise.all([
                     getTreatments(),
                     getAppointments(),
                     getPets(),
-                    getUsers(),
+                    getVeterinarians(),
                 ]);
 
             setTreatments(allTreatments);
@@ -53,9 +53,7 @@ function ClientTreatmentsPage() {
                     (pet) => Number(pet.ownerId) === Number(user.id)
                 )
             );
-            setVets(
-                allUsers.filter((item) => item.role === 'veterinarian')
-            );
+            setVets(allVets);
             setLoadError('');
         } catch (err) {
             setLoadError(err.message);

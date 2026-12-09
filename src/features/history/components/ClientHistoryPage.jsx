@@ -4,7 +4,7 @@ import { useAuth } from '@/features/auth';
 import { getAppointments } from '@/features/appointments';
 import { getPets } from '@/features/pets';
 import { getTreatments } from '@/features/treatments';
-import { getUsers } from '@/features/users';
+import { getVeterinarians } from '@/features/users';
 import AppLayout from '@/components/AppLayout/AppLayout';
 import Badge from '@/components/Badge/Badge';
 import Button from '@/components/Button/Button';
@@ -53,18 +53,18 @@ function ClientHistoryPage() {
     const loadData = useCallback(async () => {
         try {
             setLoading(true);
-            const [allAppointments, allPets, allTreatments, allUsers] = await Promise.all([
+            const [allAppointments, allPets, allTreatments, allVets] = await Promise.all([
                 getAppointments(),
                 getPets(),
                 getTreatments(),
-                getUsers(),
+                getVeterinarians(),
             ]);
             // RF22: el cliente solo ve el historial de sus mascotas (incluidas las inactivas)
             const pets = allPets.filter((p) => p.ownerId === user.id);
             setMyPets(pets);
             setAppointments(allAppointments);
             setTreatments(allTreatments);
-            setVets(allUsers.filter((u) => u.role === 'veterinarian'));
+            setVets(allVets);
             setSelectedPetId((current) => current || (pets[0] ? String(pets[0].id) : ''));
             setLoadError('');
         } catch (err) {
