@@ -16,12 +16,48 @@ import PageHeader from '@/components/PageHeader/PageHeader';
 import Spinner from '@/components/Spinner/Spinner';
 import Table from '@/components/Table/Table';
 import useToast from '@/components/Toast/useToast';
+import CompleteAppointmentModal from './CompleteAppointmentModal';
 
 const STATUS = {
     pending: { label: 'Pendiente', color: 'yellow' },
     confirmed: { label: 'Confirmado', color: 'blue' },
     completed: { label: 'Realizado', color: 'green' },
     cancelled: { label: 'Cancelado', color: 'red' },
+};
+
+const STATUS_PRIORITY = {
+    pending: 0,
+    confirmed: 1,
+    completed: 2,
+    cancelled: 3,
+};
+
+const compareAppointments = (a, b) => {
+    const statusDiff =
+        (STATUS_PRIORITY[a.status] ?? 99) -
+        (STATUS_PRIORITY[b.status] ?? 99);
+
+    if (statusDiff !== 0) {
+        return statusDiff;
+    }
+
+    if (a.status === 'pending') {
+        return (
+            String(a.createdAt ?? '').localeCompare(
+                String(b.createdAt ?? '')
+            ) || Number(a.id) - Number(b.id)
+        );
+    }
+
+    const dateCompare = `${a.date} ${a.time}`.localeCompare(
+        `${b.date} ${b.time}`
+    );
+
+    if (a.status === 'completed' || a.status === 'cancelled') {
+        return -dateCompare || Number(a.id) - Number(b.id);
+    }
+
+    return dateCompare || Number(a.id) - Number(b.id);
 };
 
 const SIDEBAR_ITEMS = [
@@ -45,6 +81,7 @@ function ReceptionistAppointmentsPage() {
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
     const [toConfirm, setToConfirm] = useState(null);
+    const [toComplete, setToComplete] = useState(null);
 
     const loadData = useCallback(async () => {
         try {
@@ -52,7 +89,10 @@ function ReceptionistAppointmentsPage() {
 
             const [appointmentsData, petsData, usersData] =
                 await Promise.all([
-                    getAppointments(),
+                    getAppointments({
+                        sort: 'createdAt',
+                        order: 'asc',
+                    }),
                     getPets(),
                     getUsers(),
                 ]);
@@ -100,6 +140,22 @@ function ReceptionistAppointmentsPage() {
         if (!date) return '-';
 
         return new Date(`${date}T00:00:00`).toLocaleDateString('es-AR');
+    };
+
+    const formatDateTime = (value) => {
+        if (!value) return '-';
+
+        const normalized = String(value).replace(' ', 'T');
+        const date = new Date(normalized);
+
+        if (Number.isNaN(date.getTime())) {
+            return String(value);
+        }
+
+        return date.toLocaleString('es-AR', {
+            dateStyle: 'short',
+            timeStyle: 'short',
+        });
     };
 
     const handleConfirm = async () => {
@@ -178,20 +234,43 @@ function ReceptionistAppointmentsPage() {
             },
         },
         {
+            key: 'requestedAt',
+            header: 'Solicitado',
+            render: (row) => formatDateTime(row.createdAt),
+        },
+        {
             key: 'actions',
             header: 'Acciones',
-            render: (row) =>
-                row.status === 'pending' ? (
-                    <Button size="sm" onClick={() => setToConfirm(row)}>
-                        Confirmar
-                    </Button>
-                ) : null,
+            render: (row) => {
+                if (row.status === 'pending') {
+                    return (
+                        <Button
+                            size="sm"
+                            onClick={() => setToConfirm(row)}
+                        >
+                            Confirmar
+                        </Button>
+                    );
+                }
+
+                if (row.status === 'confirmed') {
+                    return (
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setToComplete(row)}
+                        >
+                            Marcar realizado
+                        </Button>
+                    );
+                }
+
+                return null;
+            },
         },
     ];
 
-    const sortedAppointments = [...appointments].sort((a, b) =>
-        `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)
-    );
+    const sortedAppointments = [...appointments].sort(compareAppointments);
 
     if (loading) {
         return (
@@ -252,6 +331,24 @@ function ReceptionistAppointmentsPage() {
                 confirmLabel={saving ? 'Confirmando…' : 'Confirmar turno'}
                 onConfirm={handleConfirm}
                 onCancel={() => setToConfirm(null)}
+            />
+
+            <CompleteAppointmentModal
+                isOpen={Boolean(toComplete)}
+                appointment={toComplete}
+                petName={
+                    toComplete ? getPetName(toComplete.petId) : ''
+                }
+                onClose={() => setToComplete(null)}
+                onCompleted={(updated) => {
+                    setAppointments((currentAppointments) =>
+                        currentAppointments.map((appointment) =>
+                            appointment.id === updated.id
+                                ? { ...appointment, ...updated }
+                                : appointment
+                        )
+                    );
+                }}
             />
         </AppLayout>
     );

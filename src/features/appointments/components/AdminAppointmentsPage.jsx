@@ -12,6 +12,7 @@ import EmptyState from '@/components/EmptyState/EmptyState';
 import Button from '@/components/Button/Button';
 import PageHeader from '@/components/PageHeader/PageHeader';
 import Table from '@/components/Table/Table';
+import CompleteAppointmentModal from './CompleteAppointmentModal';
 
 function AdminAppointmentsPage() {
     const { user, logout } = useAuth();
@@ -22,6 +23,7 @@ function AdminAppointmentsPage() {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
+    const [toComplete, setToComplete] = useState(null);
 
     const loadData = useCallback(async () => {
         try {
@@ -132,6 +134,20 @@ function AdminAppointmentsPage() {
                 );
             },
         },
+        {
+            key: 'actions',
+            header: 'Acciones',
+            render: (row) =>
+                row.status === 'confirmed' ? (
+                    <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setToComplete(row)}
+                    >
+                        Marcar realizado
+                    </Button>
+                ) : null,
+        },
     ];
 
     const sortedAppointments = [...appointments].sort((a, b) => {
@@ -182,6 +198,24 @@ function AdminAppointmentsPage() {
                     )}
                 </Card>
             </div>
+
+            <CompleteAppointmentModal
+                isOpen={Boolean(toComplete)}
+                appointment={toComplete}
+                petName={
+                    toComplete ? getPetName(toComplete.petId) : ''
+                }
+                onClose={() => setToComplete(null)}
+                onCompleted={(updated) => {
+                    setAppointments((currentAppointments) =>
+                        currentAppointments.map((appointment) =>
+                            appointment.id === updated.id
+                                ? { ...appointment, ...updated }
+                                : appointment
+                        )
+                    );
+                }}
+            />
         </AppLayout>
     );
 }
