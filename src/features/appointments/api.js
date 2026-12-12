@@ -103,7 +103,7 @@ export async function createAppointment(appointment) {
 export async function getAvailability(veterinarianId, date) {
     const { data } = await api.get(
         `/veterinarians/${veterinarianId}/availability`,
-        { params: { date } }
+        { params: { date, durationMinutes: 30 } }
     );
 
     return data.data.slots;

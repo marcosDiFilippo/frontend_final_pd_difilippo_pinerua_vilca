@@ -9,6 +9,7 @@ import {
     getAvailability,
     updateAppointment,
 } from '../api';
+import { formatSlotRange } from '../utils';
 import AppLayout from '@/components/AppLayout/AppLayout';
 import Badge from '@/components/Badge/Badge';
 import Button from '@/components/Button/Button';
@@ -23,6 +24,7 @@ import Select from '@/components/Select/Select';
 import Table from '@/components/Table/Table';
 import Textarea from '@/components/Textarea/Textarea';
 import useToast from '@/components/Toast/useToast';
+import { toISODate } from '@/utils/dates';
 import './ClientAppointmentsPage.css';
 
 const SIDEBAR_ITEMS = [
@@ -117,27 +119,45 @@ function ClientAppointmentsPage() {
 
     // RF11: horarios libres del veterinario elegido para la fecha elegida
     const [freeSlots, setFreeSlots] = useState([]);
+    const [slotsLoading, setSlotsLoading] = useState(false);
+    const [slotsError, setSlotsError] = useState('');
+    const [slotsRefreshKey, setSlotsRefreshKey] = useState(0);
+    const [today] = useState(() => toISODate(new Date()));
 
     useEffect(() => {
         if (!form.veterinarianId || !form.date) {
             setFreeSlots([]);
+            setSlotsLoading(false);
+            setSlotsError('');
             return;
         }
 
         let cancelled = false;
 
+        setSlotsLoading(true);
+        setSlotsError('');
+        setFreeSlots([]);
+
         getAvailability(form.veterinarianId, form.date)
             .then((slots) => {
                 if (!cancelled) setFreeSlots(slots);
             })
-            .catch(() => {
-                if (!cancelled) setFreeSlots([]);
+            .catch((err) => {
+                if (cancelled) return;
+
+                setFreeSlots([]);
+                setSlotsError(
+                    err.message || 'No se pudieron consultar los horarios.'
+                );
+            })
+            .finally(() => {
+                if (!cancelled) setSlotsLoading(false);
             });
 
         return () => {
             cancelled = true;
         };
-    }, [form.veterinarianId, form.date]);
+    }, [form.veterinarianId, form.date, slotsRefreshKey]);
 
     const updateFilter = (field) => (e) =>
         setFilters((current) => ({ ...current, [field]: e.target.value }));
@@ -148,6 +168,9 @@ function ClientAppointmentsPage() {
             return;
         }
         setForm(EMPTY_FORM);
+        setFreeSlots([]);
+        setSlotsLoading(false);
+        setSlotsError('');
         setErrors({});
         setFormOpen(true);
     };
@@ -178,6 +201,11 @@ function ClientAppointmentsPage() {
 
     const handleRequest = async () => {
         const validationErrors = validate();
+
+        if (form.time && !freeSlots.includes(form.time)) {
+            validationErrors.time = 'Ese horario ya no está disponible.';
+        }
+
         if (Object.keys(validationErrors).length > 0) {
             setErrors(validationErrors);
             return;
@@ -196,6 +224,15 @@ function ClientAppointmentsPage() {
             closeRequest();
             await loadData();
         } catch (err) {
+            if (err.code === 'SLOT_OVERLAP') {
+                setForm((current) => ({ ...current, time: '' }));
+                setErrors((current) => ({
+                    ...current,
+                    time: 'Ese horario acaba de ocuparse. Elegí otro.',
+                }));
+                setSlotsRefreshKey((current) => current + 1);
+            }
+
             toast.error(err.message);
         } finally {
             setSaving(false);
@@ -356,27 +393,53 @@ function ClientAppointmentsPage() {
                         type="date"
                         value={form.date}
                         onChange={updateField('date')}
+                        min={today}
                         error={errors.date}
                         required
                     />
                     <Select
                         label="Horario"
-                        options={freeSlots.map((slot) => ({ value: slot, label: slot }))}
+                        options={freeSlots.map((slot) => ({
+                            value: slot,
+                            label: formatSlotRange(slot),
+                        }))}
                         value={form.time}
                         onChange={updateField('time')}
                         placeholder={
-                            form.veterinarianId && form.date
-                                ? 'Elegí un horario libre'
-                                : 'Primero elegí veterinario y fecha'
+                            !form.veterinarianId || !form.date
+                                ? 'Primero elegí veterinario y fecha'
+                                : slotsLoading
+                                  ? 'Consultando horarios...'
+                                  : 'Elegí un horario libre'
                         }
-                        disabled={!form.veterinarianId || !form.date || freeSlots.length === 0}
+                        disabled={
+                            !form.veterinarianId ||
+                            !form.date ||
+                            slotsLoading ||
+                            freeSlots.length === 0
+                        }
                         error={errors.time}
                     />
-                    {form.veterinarianId && form.date && freeSlots.length === 0 && (
+                    {slotsLoading && (
                         <p className="client-appointments__no-slots">
-                            No hay horarios libres ese día. Probá con otra fecha.
+                            Consultando horarios disponibles...
                         </p>
                     )}
+                    {!slotsLoading && slotsError && (
+                        <p className="client-appointments__no-slots">
+                            {slotsError}
+                        </p>
+                    )}
+                    {!slotsLoading &&
+                        !slotsError &&
+                        form.veterinarianId &&
+                        form.date &&
+                        freeSlots.length === 0 && (
+                            <p className="client-appointments__no-slots">
+                                No hay horarios libres para el veterinario elegido en esa fecha.
+                                Probá con otra fecha o elegí otro veterinario.
+                            </p>
+                        )}
                     <div className="client-appointments__full">
                         <Textarea
                             label="Motivo"

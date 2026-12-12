@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toISODate } from '@/utils/dates';
 import { createAppointment, getAvailability } from '../api';
+import { formatSlotRange } from '../utils';
 import Button from '@/components/Button/Button';
 import Input from '@/components/Input/Input';
 import Modal from '@/components/Modal/Modal';
@@ -363,7 +364,7 @@ function NewAppointmentModal({
                     label="Horario"
                     options={freeSlots.map((slot) => ({
                         value: slot,
-                        label: slot,
+                        label: formatSlotRange(slot),
                     }))}
                     value={form.time}
                     onChange={updateField('time')}

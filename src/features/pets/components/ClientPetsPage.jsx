@@ -138,8 +138,8 @@ function ClientPetsPage() {
             species: pet.species,
             breed: pet.breed ?? '',
             sex: pet.sex,
-            birthDate: pet.birthDate,
-            weight: String(pet.weight),
+            birthDate: pet.birthDate ?? '',
+            weight: pet.weight == null ? '' : String(pet.weight),
         });
         setErrors({});
         setFormOpen(true);
@@ -162,10 +162,10 @@ function ClientPetsPage() {
         const payload = {
             name: form.name.trim(),
             species: form.species,
-            breed: form.breed.trim(),
+            breed: form.breed.trim() || null,
             sex: form.sex,
-            birthDate: form.birthDate,
-            weight: Number(form.weight),
+            birthDate: form.birthDate || null,
+            weight: form.weight === '' ? null : Number(form.weight),
         };
 
         try {

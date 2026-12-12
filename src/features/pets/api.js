@@ -62,7 +62,7 @@ export async function updatePet(id, changes) {
         payload.active = active;
     }
 
-    const { data } = await api.patch(`/pets/${id}`, payload);
+    const { data } = await api.put(`/pets/${id}`, payload);
 
     return data.data.pet;
 }

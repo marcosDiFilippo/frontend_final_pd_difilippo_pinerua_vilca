@@ -9,35 +9,28 @@ export const TIME_SLOTS = Array.from({ length: 18 }, (_, i) => {
 // En turnos de tratamientos lo define el veterinario.
 export const DEFAULT_AMOUNT = 10000;
 
-const normalizeDate = (value) => String(value ?? '').slice(0, 10);
-const normalizeTime = (value) => String(value ?? '').slice(0, 5);
+/**
+ * Suma minutos a un horario HH:MM.
+ *
+ * @param {string} time
+ * @param {number} minutes
+ * @returns {string}
+ */
+export const addMinutesToTime = (time, minutes) => {
+    const [hours, mins] = String(time).split(':').map(Number);
+    const total = hours * 60 + mins + Number(minutes);
+    const nextHours = Math.floor(total / 60) % 24;
+    const nextMinutes = total % 60;
+
+    return `${String(nextHours).padStart(2, '0')}:${String(nextMinutes).padStart(2, '0')}`;
+};
 
 /**
- * Devuelve los horarios libres de un veterinario para una fecha.
+ * Etiqueta visible para un horario, mostrando inicio y fin.
  *
- * No tiene en cuenta los turnos cancelados. Las fechas y horarios pasados
- * también se consideran válidos: la agenda permite cargar datos históricos.
- *
- * @param {Array<object>} appointments Turnos existentes.
- * @param {object} options
- * @param {number|string} options.veterinarianId Veterinario.
- * @param {string} options.date Fecha ISO.
- * @returns {string[]} Horarios disponibles.
+ * @param {string} time Hora de inicio HH:MM.
+ * @param {number} [durationMinutes=30]
+ * @returns {string}
  */
-export const getFreeSlots = (appointments, { veterinarianId, date }) => {
-    if (!veterinarianId || !date) return [];
-
-    const normalizedDate = normalizeDate(date);
-
-    const taken = appointments
-        .filter(
-            (appointment) =>
-                Number(appointment.veterinarianId) ===
-                    Number(veterinarianId) &&
-                normalizeDate(appointment.date) === normalizedDate &&
-                appointment.status !== 'cancelled'
-        )
-        .map((appointment) => normalizeTime(appointment.time));
-
-    return TIME_SLOTS.filter((slot) => !taken.includes(slot));
-};
+export const formatSlotRange = (time, durationMinutes = 30) =>
+    `${time} – ${addMinutesToTime(time, durationMinutes)}`;

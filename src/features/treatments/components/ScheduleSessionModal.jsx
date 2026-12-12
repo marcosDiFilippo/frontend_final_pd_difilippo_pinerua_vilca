@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import {
     createAppointment,
+    formatSlotRange,
     getAvailability,
 } from '@/features/appointments';
 import Button from '@/components/Button/Button';
@@ -239,7 +240,7 @@ function ScheduleSessionModal({
                     label="Horario"
                     options={freeSlots.map((slot) => ({
                         value: slot,
-                        label: slot,
+                        label: formatSlotRange(slot),
                     }))}
                     value={form.time}
                     onChange={updateField('time')}
