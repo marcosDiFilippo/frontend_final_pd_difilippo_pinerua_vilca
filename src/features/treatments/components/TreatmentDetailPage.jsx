@@ -4,7 +4,11 @@ import { useAuth } from '@/features/auth';
 import { getAppointments, updateAppointment } from '@/features/appointments';
 import { getPets } from '@/features/pets';
 import { getUsers, getVeterinarians } from '@/features/users';
-import { getTreatments, updateTreatment } from '../api';
+import {
+    getTreatments,
+    updateTreatment,
+    deleteTreatment,
+} from '../api';
 import {
     APPOINTMENT_STATUS,
     TREATMENT_STATUS,
@@ -98,7 +102,9 @@ function TreatmentDetailPage() {
     const [scheduleOpen, setScheduleOpen] = useState(false);
     const [cancelOpen, setCancelOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
     const [cancelling, setCancelling] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [notesOpen, setNotesOpen] = useState(false);
     const [notes, setNotes] = useState('');
     const [savingNotes, setSavingNotes] = useState(false);
@@ -241,6 +247,29 @@ function TreatmentDetailPage() {
         }
     };
 
+    const handleDeleteTreatment = async () => {
+        if (!treatment || deleting) return;
+
+        try {
+            setDeleting(true);
+
+            await deleteTreatment(treatment.id);
+
+            toast.success('Tratamiento eliminado correctamente');
+
+            navigate('/treatments');
+        } catch (error) {
+            console.error('Error al eliminar el tratamiento:', error);
+            toast.error(
+                error.response?.data?.message ||
+                'No se pudo eliminar el tratamiento'
+            );
+        } finally {
+            setDeleting(false);
+            setDeleteOpen(false);
+        }
+    };
+
     const openNotes = () => {
         setNotes(treatment?.notes ?? '');
         setNotesOpen(true);
@@ -296,6 +325,17 @@ function TreatmentDetailPage() {
             user.role === 'receptionist' ||
             (user.role === 'veterinarian' &&
                 Number(treatment.veterinarianId) === Number(user.id)))
+    );
+    const canDeleteTreatment = Boolean(
+        treatment &&
+        (
+            user.role === 'admin' ||
+            user.role === 'receptionist' ||
+            (
+                user.role === 'veterinarian' &&
+                Number(treatment.veterinarianId) === Number(user.id)
+            )
+        )
     );
     const canSchedule = canManage && totalSessions > 0 && !allScheduled;
     const nextSessionNumber = completedSessions + scheduledSessions + 1;
@@ -421,6 +461,15 @@ function TreatmentDetailPage() {
                                     onClick={() => setEditOpen(true)}
                                 >
                                     Editar tratamiento
+                                </Button>
+                            )}
+
+                            {canDeleteTreatment && (
+                                <Button
+                                    variant="danger"
+                                    onClick={() => setDeleteOpen(true)}
+                                >
+                                    Eliminar tratamiento
                                 </Button>
                             )}
 
@@ -662,6 +711,17 @@ function TreatmentDetailPage() {
                 loading={cancelling}
                 onConfirm={handleCancelTreatment}
                 onCancel={() => setCancelOpen(false)}
+            />
+
+            <ConfirmDialog
+                isOpen={deleteOpen}
+                title="Eliminar tratamiento"
+                message={`¿Estás seguro de que querés eliminar "${treatment?.name}"? También se eliminarán todas sus sesiones y los pagos asociados. Esta acción no se puede deshacer.`}
+                confirmLabel="Sí, eliminar tratamiento"
+                danger
+                loading={deleting}
+                onConfirm={handleDeleteTreatment}
+                onCancel={() => setDeleteOpen(false)}
             />
         </AppLayout>
     );
