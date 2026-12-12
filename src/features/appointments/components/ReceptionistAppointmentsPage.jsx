@@ -4,19 +4,27 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { getPets } from '@/features/pets';
 import { getUsers } from '@/features/users';
-import { getAppointments, updateAppointment } from '../api';
+import {
+    deleteAppointment,
+    getAppointments,
+    updateAppointment,
+} from '../api';
 
 import AppLayout from '@/components/AppLayout/AppLayout';
 import Badge from '@/components/Badge/Badge';
 import Button from '@/components/Button/Button';
 import Card from '@/components/Card/Card';
 import ConfirmDialog from '@/components/ConfirmDialog/ConfirmDialog';
+import DeleteButton from '@/components/DeleteButton/DeleteButton';
+import EditButton from '@/components/EditButton/EditButton';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import PageHeader from '@/components/PageHeader/PageHeader';
 import Spinner from '@/components/Spinner/Spinner';
 import Table from '@/components/Table/Table';
 import useToast from '@/components/Toast/useToast';
 import CompleteAppointmentModal from './CompleteAppointmentModal';
+import EditAppointmentModal from './EditAppointmentModal';
+import './AppointmentActions.css';
 
 const STATUS = {
     pending: { label: 'Pendiente', color: 'yellow' },
@@ -82,6 +90,7 @@ function ReceptionistAppointmentsPage() {
     const [saving, setSaving] = useState(false);
     const [toConfirm, setToConfirm] = useState(null);
     const [toComplete, setToComplete] = useState(null);
+    const [editingAppointment, setEditingAppointment] = useState(null);
 
     const loadData = useCallback(async () => {
         try {
@@ -156,6 +165,18 @@ function ReceptionistAppointmentsPage() {
             dateStyle: 'short',
             timeStyle: 'short',
         });
+    };
+
+    const vets = users.filter((item) => item.role === 'veterinarian');
+
+    const handleDelete = async (appointment) => {
+        await deleteAppointment(appointment.id);
+        setAppointments((currentAppointments) =>
+            currentAppointments.filter(
+                (item) => item.id !== appointment.id
+            )
+        );
+        toast.success('Turno eliminado.');
     };
 
     const handleConfirm = async () => {
@@ -241,32 +262,49 @@ function ReceptionistAppointmentsPage() {
         {
             key: 'actions',
             header: 'Acciones',
-            render: (row) => {
-                if (row.status === 'pending') {
-                    return (
+            render: (row) => (
+                <div className="appointment-actions">
+                    {row.status === 'pending' && (
                         <Button
                             size="sm"
+                            className="appointment-actions__primary"
                             onClick={() => setToConfirm(row)}
                         >
                             Confirmar
                         </Button>
-                    );
-                }
+                    )}
 
-                if (row.status === 'confirmed') {
-                    return (
+                    {row.status === 'confirmed' && (
                         <Button
                             size="sm"
                             variant="secondary"
+                            className="appointment-actions__primary"
                             onClick={() => setToComplete(row)}
                         >
                             Marcar realizado
                         </Button>
-                    );
-                }
+                    )}
 
-                return null;
-            },
+                    {(row.status === 'pending' ||
+                        row.status === 'confirmed') && (
+                        <EditButton
+                            onClick={() => setEditingAppointment(row)}
+                            iconOnly={true}
+                        />
+                    )}
+
+                    <DeleteButton
+                        title="Eliminar turno"
+                        message={`Se eliminará el turno de ${getPetName(
+                            row.petId
+                        )} del ${formatDate(row.date)} a las ${
+                            row.time
+                        }. También se eliminarán los pagos asociados.`}
+                        onConfirm={() => handleDelete(row)}
+                        iconOnly={true}
+                    />
+                </div>
+            ),
         },
     ];
 
@@ -341,6 +379,23 @@ function ReceptionistAppointmentsPage() {
                 }
                 onClose={() => setToComplete(null)}
                 onCompleted={(updated) => {
+                    setAppointments((currentAppointments) =>
+                        currentAppointments.map((appointment) =>
+                            appointment.id === updated.id
+                                ? { ...appointment, ...updated }
+                                : appointment
+                        )
+                    );
+                }}
+            />
+
+            <EditAppointmentModal
+                isOpen={Boolean(editingAppointment)}
+                appointment={editingAppointment}
+                pets={pets}
+                vets={vets}
+                onClose={() => setEditingAppointment(null)}
+                onUpdated={(updated) => {
                     setAppointments((currentAppointments) =>
                         currentAppointments.map((appointment) =>
                             appointment.id === updated.id

@@ -3,20 +3,26 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
 import { getPets } from '@/features/pets';
 import { getUsers } from '@/features/users';
-import { getAppointments } from '../api';
+import { getAppointments, deleteAppointment } from '../api';
 
 import AppLayout from '@/components/AppLayout/AppLayout';
 import Badge from '@/components/Badge/Badge';
 import Card from '@/components/Card/Card';
+import DeleteButton from '@/components/DeleteButton/DeleteButton';
+import EditButton from '@/components/EditButton/EditButton';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import Button from '@/components/Button/Button';
 import PageHeader from '@/components/PageHeader/PageHeader';
 import Table from '@/components/Table/Table';
+import useToast from '@/components/Toast/useToast';
 import CompleteAppointmentModal from './CompleteAppointmentModal';
+import EditAppointmentModal from './EditAppointmentModal';
+import './AppointmentActions.css';
 
 function AdminAppointmentsPage() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [appointments, setAppointments] = useState([]);
     const [pets, setPets] = useState([]);
@@ -24,6 +30,7 @@ function AdminAppointmentsPage() {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [toComplete, setToComplete] = useState(null);
+    const [editingAppointment, setEditingAppointment] = useState(null);
 
     const loadData = useCallback(async () => {
         try {
@@ -85,6 +92,18 @@ function AdminAppointmentsPage() {
         return new Date(`${date}T00:00:00`).toLocaleDateString('es-AR');
     };
 
+    const vets = users.filter((item) => item.role === 'veterinarian');
+
+    const handleDelete = async (appointment) => {
+        await deleteAppointment(appointment.id);
+        setAppointments((currentAppointments) =>
+            currentAppointments.filter(
+                (item) => item.id !== appointment.id
+            )
+        );
+        toast.success('Turno eliminado.');
+    };
+
     const STATUS = {
         pending: { label: 'Pendiente', color: 'yellow' },
         confirmed: { label: 'Confirmado', color: 'blue' },
@@ -137,16 +156,38 @@ function AdminAppointmentsPage() {
         {
             key: 'actions',
             header: 'Acciones',
-            render: (row) =>
-                row.status === 'confirmed' ? (
-                    <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setToComplete(row)}
-                    >
-                        Marcar realizado
-                    </Button>
-                ) : null,
+            render: (row) => (
+                <div className="appointment-actions">
+                    {row.status === 'confirmed' && (
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setToComplete(row)}
+                        >
+                            Marcar realizado
+                        </Button>
+                    )}
+
+                    {(row.status === 'pending' ||
+                        row.status === 'confirmed') && (
+                        <EditButton
+                            onClick={() => setEditingAppointment(row)}
+                            iconOnly={true}
+                        />
+                    )}
+
+                    <DeleteButton
+                        title="Eliminar turno"
+                        message={`Se eliminará el turno de ${getPetName(
+                            row.petId
+                        )} del ${formatDate(row.date)} a las ${
+                            row.time
+                        }. También se eliminarán los pagos asociados.`}
+                        onConfirm={() => handleDelete(row)}
+                        iconOnly={true}
+                    />
+                </div>
+            ),
         },
     ];
 
@@ -207,6 +248,23 @@ function AdminAppointmentsPage() {
                 }
                 onClose={() => setToComplete(null)}
                 onCompleted={(updated) => {
+                    setAppointments((currentAppointments) =>
+                        currentAppointments.map((appointment) =>
+                            appointment.id === updated.id
+                                ? { ...appointment, ...updated }
+                                : appointment
+                        )
+                    );
+                }}
+            />
+
+            <EditAppointmentModal
+                isOpen={Boolean(editingAppointment)}
+                appointment={editingAppointment}
+                pets={pets}
+                vets={vets}
+                onClose={() => setEditingAppointment(null)}
+                onUpdated={(updated) => {
                     setAppointments((currentAppointments) =>
                         currentAppointments.map((appointment) =>
                             appointment.id === updated.id

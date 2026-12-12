@@ -91,6 +91,29 @@ export async function updateAppointment(id, changes) {
     return fromApi(data.data.appointment);
 }
 
+export async function replaceAppointment(id, appointment) {
+    const { data } = await api.put(`/appointments/${id}`, {
+        petId: appointment.petId,
+        veterinarianId: appointment.veterinarianId,
+        treatmentId: appointment.treatmentId ?? null,
+        appointmentDate:
+            appointment.appointmentDate ?? appointment.date,
+        appointmentTime:
+            appointment.appointmentTime ?? appointment.time,
+        durationMinutes: appointment.durationMinutes,
+        reason: appointment.reason,
+        amount: appointment.amount,
+        notes: appointment.notes ?? null,
+        status: appointment.status,
+    });
+
+    return fromApi(data.data.appointment);
+}
+
+export async function deleteAppointment(id) {
+    await api.delete(`/appointments/${id}`);
+}
+
 export async function createAppointment(appointment) {
     const { data } = await api.post(
         '/appointments',
@@ -100,10 +123,20 @@ export async function createAppointment(appointment) {
     return fromApi(data.data.appointment);
 }
 
-export async function getAvailability(veterinarianId, date) {
+export async function getAvailability(
+    veterinarianId,
+    date,
+    options = {}
+) {
     const { data } = await api.get(
         `/veterinarians/${veterinarianId}/availability`,
-        { params: { date, durationMinutes: 30 } }
+        {
+            params: {
+                date,
+                durationMinutes: options.durationMinutes ?? 30,
+                excludeAppointmentId: options.excludeAppointmentId,
+            },
+        }
     );
 
     return data.data.slots;

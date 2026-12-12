@@ -5,12 +5,13 @@ import './Button.css'
  * Button — Action button with variants, sizes and a loading state.
  *
  * @param {object} props
- * @param {'primary'|'secondary'|'danger'|'ghost'} [props.variant='primary'] Visual variant.
+ * @param {'primary'|'secondary'|'danger'|'edit'|'ghost'} [props.variant='primary'] Visual variant.
  * @param {'sm'|'md'|'lg'} [props.size='md'] Visual size.
  * @param {boolean} [props.loading] Shows a spinner and disables the button.
  * @param {boolean} [props.disabled] Disables the button.
  * @param {Function} [props.onClick] Click handler.
  * @param {'button'|'submit'|'reset'} [props.type='button'] Native button type.
+ * @param {string} [props.className] Additional CSS classes.
  * @param {React.ReactNode} props.children Label content.
  */
 function Button({
@@ -20,13 +21,24 @@ function Button({
   disabled = false,
   onClick,
   type = 'button',
+  className,
   children,
   ...rest
 }) {
+  const classes = [
+    'button',
+    `button--${variant}`,
+    `button--${size}`,
+    loading ? 'button--loading' : null,
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
     <button
       type={type}
-      className={`button button--${variant} button--${size}${loading ? ' button--loading' : ''}`}
+      className={classes}
       onClick={onClick}
       disabled={disabled || loading}
       aria-busy={loading || undefined}

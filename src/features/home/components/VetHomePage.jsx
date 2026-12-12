@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth';
-import { getAppointments, updateAppointment } from '@/features/appointments';
+import {
+    EditAppointmentModal,
+    deleteAppointment,
+    getAppointments,
+    updateAppointment,
+} from '@/features/appointments';
 import { getTreatments, updateTreatment } from '@/features/treatments';
 import { getPets } from '@/features/pets';
+import { getVeterinarians } from '@/features/users';
 import { toISODate } from '@/utils/dates';
 import AppLayout from '@/components/AppLayout/AppLayout';
 import Badge from '@/components/Badge/Badge';
 import Button from '@/components/Button/Button';
 import Card from '@/components/Card/Card';
+import DeleteButton from '@/components/DeleteButton/DeleteButton';
+import EditButton from '@/components/EditButton/EditButton';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import Modal from '@/components/Modal/Modal';
 import PageHeader from '@/components/PageHeader/PageHeader';
@@ -17,6 +25,7 @@ import Spinner from '@/components/Spinner/Spinner';
 import Table from '@/components/Table/Table';
 import Textarea from '@/components/Textarea/Textarea';
 import useToast from '@/components/Toast/useToast';
+import '@/features/appointments/components/AppointmentActions.css';
 import './VetHomePage.css';
 
 const STATUS = {
@@ -43,22 +52,30 @@ function VetHomePage() {
     const [appointments, setAppointments] = useState([]);
     const [treatments, setTreatments] = useState([]);
     const [pets, setPets] = useState([]);
+    const [vets, setVets] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
     const [attending, setAttending] = useState(null);
+    const [editingAppointment, setEditingAppointment] = useState(null);
     const [notes, setNotes] = useState('');
     const [notesError, setNotesError] = useState('');
 
     useEffect(() => {
         let active = true;
 
-        Promise.all([getAppointments(), getTreatments(), getPets()])
-            .then(([appointmentsData, treatmentsData, petsData]) => {
+        Promise.all([
+            getAppointments(),
+            getTreatments(),
+            getPets(),
+            getVeterinarians(),
+        ])
+            .then(([appointmentsData, treatmentsData, petsData, vetsData]) => {
                 if (!active) return;
                 setAppointments(appointmentsData);
                 setTreatments(treatmentsData);
                 setPets(petsData);
+                setVets(vetsData);
             })
             .catch((err) => {
                 if (active) setError(err.message);
@@ -80,6 +97,16 @@ function VetHomePage() {
     });
 
     const getPetName = (petId) => pets.find((p) => p.id === petId)?.name ?? 'Sin datos';
+
+    const handleDelete = async (appointment) => {
+        await deleteAppointment(appointment.id);
+        setAppointments((currentAppointments) =>
+            currentAppointments.filter(
+                (item) => item.id !== appointment.id
+            )
+        );
+        toast.success('Turno eliminado.');
+    };
 
     // Agenda del día del veterinario logueado, ordenada por horario
     const todayAppointments = useMemo(
@@ -208,13 +235,35 @@ function VetHomePage() {
         },
         {
             key: 'actions',
-            header: '',
-            render: (row) =>
-                row.status === 'confirmed' ? (
-                    <Button size="sm" onClick={() => openAttend(row)}>
-                        Atender
-                    </Button>
-                ) : null,
+            header: 'Acciones',
+            render: (row) => (
+                <div className="appointment-actions">
+                    {row.status === 'confirmed' && (
+                        <Button size="sm" onClick={() => openAttend(row)}>
+                            Atender
+                        </Button>
+                    )}
+
+                    {(row.status === 'pending' ||
+                        row.status === 'confirmed') && (
+                        <EditButton
+                            onClick={() => setEditingAppointment(row)}
+                            iconOnly={true}
+                        />
+                    )}
+
+                    <DeleteButton
+                        title="Eliminar turno"
+                        message={`Se eliminará el turno de ${getPetName(
+                            row.petId
+                        )} del ${formatDate(row.date)} a las ${
+                            row.time
+                        }. También se eliminarán los pagos asociados.`}
+                        onConfirm={() => handleDelete(row)}
+                        iconOnly={true}
+                    />
+                </div>
+            ),
         },
     ];
 
@@ -309,6 +358,23 @@ function VetHomePage() {
                     </div>
                 )}
             </Modal>
+
+            <EditAppointmentModal
+                isOpen={Boolean(editingAppointment)}
+                appointment={editingAppointment}
+                pets={pets}
+                vets={vets}
+                onClose={() => setEditingAppointment(null)}
+                onUpdated={(updated) => {
+                    setAppointments((currentAppointments) =>
+                        currentAppointments.map((appointment) =>
+                            appointment.id === updated.id
+                                ? { ...appointment, ...updated }
+                                : appointment
+                        )
+                    );
+                }}
+            />
         </AppLayout>
     );
 }

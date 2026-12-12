@@ -64,6 +64,15 @@
   background-color: var(--color-danger-dark);
 }
 
+.button--edit {
+  background-color: var(--color-info-soft);
+  color: var(--color-info-text);
+}
+
+.button--edit:hover:not(:disabled) {
+  background-color: #bfdbfe;
+}
+
 .button--ghost {
   background-color: transparent;
   color: var(--color-primary);

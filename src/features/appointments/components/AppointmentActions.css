@@ -1,0 +1,21 @@
+.appointment-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.appointment-actions__primary {
+  min-width: 9rem;
+  justify-content: center;
+}
+
+.admin-appointments .table,
+.reception-appointments .table {
+  min-width: 1040px;
+}
+
+.vet-home .table {
+  min-width: 820px;
+}
