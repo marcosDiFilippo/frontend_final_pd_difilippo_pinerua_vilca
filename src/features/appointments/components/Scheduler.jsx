@@ -23,6 +23,7 @@ import Select from '@/components/Select/Select';
 import Spinner from '@/components/Spinner/Spinner';
 import useToast from '@/components/Toast/useToast';
 import NewAppointmentModal from './NewAppointmentModal';
+import AppointmentDetailsModal from './AppointmentDetailsModal';
 import '@fullcalendar/react/skeleton.css';
 import '@fullcalendar/react/themes/classic/theme.css';
 import '@fullcalendar/react/themes/classic/palette.css';
@@ -238,6 +239,7 @@ function Scheduler() {
     const [periodDate, setPeriodDate] = useState(() => toISODate(new Date()));
     const [newAppointment, setNewAppointment] = useState(null);
     const periodRef = useRef(null);
+    const [selectedAppointment, setSelectedAppointment] = useState(null);
 
     const loadData = useCallback(async () => {
         setLoading(true);
@@ -406,6 +408,16 @@ function Scheduler() {
         [isReceptionist, toast]
     );
 
+    const handleEventClick = useCallback((info) => {
+        const appointment = appointments.find(
+            (item) => Number(item.id) === Number(info.event.id)
+        );
+
+        if (appointment) {
+            setSelectedAppointment(appointment);
+        }
+    }, [appointments]);
+
     const openNewAppointment = () => {
         setNewAppointment({ date: toISODate(new Date()), time: '' });
     };
@@ -428,6 +440,32 @@ function Scheduler() {
     const roleColor = isVeterinarian ? 'green' : 'yellow';
     const sidebarItems = isVeterinarian ? VET_SIDEBAR : RECEPTION_SIDEBAR;
     const showEmptyNotice = !loading && !loadError && visibleEvents.length === 0;
+
+    const selectedPet = selectedAppointment
+        ? pets.find(
+            (pet) => Number(pet.id) === Number(selectedAppointment.petId)
+        )
+        : null;
+
+    const selectedOwner = selectedPet
+        ? users.find(
+            (item) => Number(item.id) === Number(selectedPet.ownerId)
+        )
+        : null;
+
+    const selectedVeterinarian = selectedAppointment
+        ? users.find(
+            (item) =>
+                Number(item.id) === Number(selectedAppointment.veterinarianId)
+        )
+        : null;
+
+    const selectedTreatment = selectedAppointment?.treatmentId
+        ? treatments.find(
+            (item) =>
+                Number(item.id) === Number(selectedAppointment.treatmentId)
+        )
+        : null;
 
     return (
         <AppLayout
@@ -674,6 +712,7 @@ function Scheduler() {
                                         events={events}
                                         datesSet={handleDatesSet}
                                         dateClick={handleDateClick}
+                                        eventClick={handleEventClick}
                                         eventContent={renderEventContent}
                                         blockEventInnerClass="scheduler-event__inner scheduler-event__inner--block"
                                         listItemEventInnerClass="scheduler-event__inner scheduler-event__inner--list"
@@ -698,6 +737,14 @@ function Scheduler() {
                     onCreated={loadData}
                 />
             )}
+            <AppointmentDetailsModal
+                appointment={selectedAppointment}
+                pet={selectedPet}
+                owner={selectedOwner}
+                veterinarian={selectedVeterinarian}
+                treatment={selectedTreatment}
+                onClose={() => setSelectedAppointment(null)}
+            />
         </AppLayout>
     );
 }
