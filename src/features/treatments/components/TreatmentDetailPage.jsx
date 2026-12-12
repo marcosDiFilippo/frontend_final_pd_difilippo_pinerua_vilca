@@ -29,6 +29,7 @@ import Table from '@/components/Table/Table';
 import Textarea from '@/components/Textarea/Textarea';
 import useToast from '@/components/Toast/useToast';
 import ScheduleSessionModal from './ScheduleSessionModal';
+import EditTreatmentModal from './EditTreatmentModal';
 import './TreatmentDetailPage.css';
 
 const SPECIES = {
@@ -96,6 +97,7 @@ function TreatmentDetailPage() {
 
     const [scheduleOpen, setScheduleOpen] = useState(false);
     const [cancelOpen, setCancelOpen] = useState(false);
+    const [editOpen, setEditOpen] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [notesOpen, setNotesOpen] = useState(false);
     const [notes, setNotes] = useState('');
@@ -282,10 +284,18 @@ function TreatmentDetailPage() {
         completedSessions + scheduledSessions >= totalSessions;
     const canManage = Boolean(
         treatment &&
-            treatment.status === 'active' &&
-            (user.role === 'admin' ||
-                (user.role === 'veterinarian' &&
-                    Number(treatment.veterinarianId) === Number(user.id)))
+        treatment.status === 'active' &&
+        (user.role === 'admin' ||
+            (user.role === 'veterinarian' &&
+                Number(treatment.veterinarianId) === Number(user.id)))
+    );
+    const canEditTreatment = Boolean(
+        treatment &&
+        treatment.status !== 'cancelled' &&
+        (user.role === 'admin' ||
+            user.role === 'receptionist' ||
+            (user.role === 'veterinarian' &&
+                Number(treatment.veterinarianId) === Number(user.id)))
     );
     const canSchedule = canManage && totalSessions > 0 && !allScheduled;
     const nextSessionNumber = completedSessions + scheduledSessions + 1;
@@ -293,13 +303,13 @@ function TreatmentDetailPage() {
         totalSessions === 0
             ? 'El tratamiento no tiene sesiones configuradas.'
             : 'Ya no quedan sesiones por agendar en este tratamiento.';
-    const closeNotes = savingNotes ? () => {} : () => setNotesOpen(false);
+    const closeNotes = savingNotes ? () => { } : () => setNotesOpen(false);
 
     const status = treatment
         ? TREATMENT_STATUS[treatment.status] ?? {
-              label: treatment.status,
-              color: 'gray',
-          }
+            label: treatment.status,
+            color: 'gray',
+        }
         : null;
 
     let managementNotice = null;
@@ -317,9 +327,8 @@ function TreatmentDetailPage() {
     }
 
     const petLine = pet
-        ? `${pet.name} · ${SPECIES[pet.species] ?? 'Especie sin datos'} · ${
-              SEX[pet.sex] ?? 'Sexo sin datos'
-          }`
+        ? `${pet.name} · ${SPECIES[pet.species] ?? 'Especie sin datos'} · ${SEX[pet.sex] ?? 'Sexo sin datos'
+        }`
         : 'Mascota sin datos';
 
     const ownerName = owner
@@ -327,9 +336,8 @@ function TreatmentDetailPage() {
         : 'Sin datos';
 
     const vetName = vet
-        ? `${vet.role === 'veterinarian' ? 'Dr. ' : ''}${vet.firstName} ${
-              vet.lastName
-          }`.trim()
+        ? `${vet.role === 'veterinarian' ? 'Dr. ' : ''}${vet.firstName} ${vet.lastName
+            }`.trim()
         : 'Sin asignar';
 
     const sessionsToCancel = sessions.filter(
@@ -340,12 +348,11 @@ function TreatmentDetailPage() {
     const cancelMessage = !treatment
         ? ''
         : sessionsToCancel > 0
-          ? `Se va a cancelar "${treatment.name}" y ${
-                sessionsToCancel === 1
-                    ? 'su sesión pendiente o confirmada'
-                    : `sus ${sessionsToCancel} sesiones pendientes o confirmadas`
+            ? `Se va a cancelar "${treatment.name}" y ${sessionsToCancel === 1
+                ? 'su sesión pendiente o confirmada'
+                : `sus ${sessionsToCancel} sesiones pendientes o confirmadas`
             }. Esta acción no se puede deshacer.`
-          : `Se va a cancelar "${treatment.name}". Esta acción no se puede deshacer.`;
+            : `Se va a cancelar "${treatment.name}". Esta acción no se puede deshacer.`;
 
     const backLabel =
         user.role === 'client'
@@ -407,27 +414,39 @@ function TreatmentDetailPage() {
                     title={treatment.name}
                     subtitle={`${petLine} · ${ownerName}`}
                     actions={
-                        canManage ? (
-                            <>
+                        <>
+                            {canEditTreatment && (
                                 <Button
-                                    onClick={() => setScheduleOpen(true)}
-                                    disabled={!canSchedule}
-                                    title={
-                                        !canSchedule
-                                            ? scheduleDisabledReason
-                                            : undefined
-                                    }
+                                    variant="edit"
+                                    onClick={() => setEditOpen(true)}
                                 >
-                                    Agendar sesión
+                                    Editar tratamiento
                                 </Button>
-                                <Button
-                                    variant="danger"
-                                    onClick={() => setCancelOpen(true)}
-                                >
-                                    Cancelar tratamiento
-                                </Button>
-                            </>
-                        ) : undefined
+                            )}
+
+                            {canManage && (
+                                <>
+                                    <Button
+                                        onClick={() => setScheduleOpen(true)}
+                                        disabled={!canSchedule}
+                                        title={
+                                            !canSchedule
+                                                ? scheduleDisabledReason
+                                                : undefined
+                                        }
+                                    >
+                                        Agendar sesión
+                                    </Button>
+
+                                    <Button
+                                        variant="danger"
+                                        onClick={() => setCancelOpen(true)}
+                                    >
+                                        Cancelar tratamiento
+                                    </Button>
+                                </>
+                            )}
+                        </>
                     }
                 />
 
@@ -585,6 +604,15 @@ function TreatmentDetailPage() {
                     appointments={appointments}
                     onClose={() => setScheduleOpen(false)}
                     onScheduled={loadData}
+                />
+            )}
+
+            {editOpen && treatment && (
+                <EditTreatmentModal
+                    isOpen
+                    treatment={treatment}
+                    onClose={() => setEditOpen(false)}
+                    onUpdated={loadData}
                 />
             )}
 

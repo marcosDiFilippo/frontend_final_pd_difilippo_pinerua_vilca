@@ -256,7 +256,7 @@ function VetHomePage() {
                         title="Eliminar turno"
                         message={`Se eliminará el turno de ${getPetName(
                             row.petId
-                        )} del ${formatDate(row.date)} a las ${
+                        )} del ${new Date(`${row.date}T00:00:00`).toLocaleDateString('es-AR')} a las ${
                             row.time
                         }. También se eliminarán los pagos asociados.`}
                         onConfirm={() => handleDelete(row)}

@@ -77,10 +77,10 @@ export async function createTreatment(treatment) {
  * @returns {Promise<object>}
  */
 export async function updateTreatment(id, changes) {
-    const { data } = await api.patch(
-        `/treatments/${id}`,
-        toUpdatePayload(changes)
-    );
-
+    const { data } = await api.put(`/treatments/${id}`, toUpdatePayload(changes));
     return data.data.treatment;
+}
+
+export async function deleteTreatment(id) {
+    await api.delete(`/treatments/${id}`);
 }
