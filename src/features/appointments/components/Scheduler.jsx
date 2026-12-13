@@ -10,7 +10,11 @@ import { useAuth } from '@/features/auth';
 import { getPets } from '@/features/pets';
 import { getUsers } from '@/features/users';
 import { getTreatments } from '@/features/treatments';
-import { getAppointments } from '../api';
+import {
+    deleteAppointment,
+    getAppointments,
+    updateAppointment,
+} from '../api';
 import { TIME_SLOTS } from '../utils';
 import { toISODate } from '@/utils/dates';
 import AppLayout from '@/components/AppLayout/AppLayout';
@@ -24,6 +28,8 @@ import Spinner from '@/components/Spinner/Spinner';
 import useToast from '@/components/Toast/useToast';
 import NewAppointmentModal from './NewAppointmentModal';
 import AppointmentDetailsModal from './AppointmentDetailsModal';
+import CompleteAppointmentModal from './CompleteAppointmentModal';
+import EditAppointmentModal from './EditAppointmentModal';
 import '@fullcalendar/react/skeleton.css';
 import '@fullcalendar/react/themes/classic/theme.css';
 import '@fullcalendar/react/themes/classic/palette.css';
@@ -54,6 +60,14 @@ const VIEW_OPTIONS = [
     { id: 'timeGridWeek', label: 'Semana' },
     { id: 'dayGridMonth', label: 'Mes' },
 ];
+
+const BUSINESS_HOURS = {
+    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    startTime: '09:00',
+    endTime: '18:00',
+};
+
+const OPEN_STATUSES = ['pending', 'confirmed'];
 
 const VET_SIDEBAR = [
     { href: '/home', label: 'Inicio' },
@@ -134,7 +148,8 @@ const buildEvent = (appointment, petById, userById) => {
     const start = new Date(`${appointment.date}T${appointment.time}:00`);
     if (Number.isNaN(start.getTime())) return null;
 
-    const end = new Date(start.getTime() + SLOT_MINUTES * 60 * 1000);
+    const durationMinutes = Number(appointment.durationMinutes) || SLOT_MINUTES;
+    const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
     const pet = petById.get(appointment.petId);
     const owner = pet ? userById.get(pet.ownerId) : undefined;
     const status = STATUS[appointment.status] ? appointment.status : 'pending';
@@ -157,6 +172,7 @@ const buildEvent = (appointment, petById, userById) => {
         start: toLocalISO(start),
         end: toLocalISO(end),
         allDay: false,
+        editable: OPEN_STATUSES.includes(status),
         className: `scheduler-event scheduler-event--${status}`,
         extendedProps: {
             status,
@@ -228,7 +244,10 @@ function Scheduler() {
     const [treatments, setTreatments] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
+    const [refreshing, setRefreshing] = useState(false);
     const [vetFilter, setVetFilter] = useState('all');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [search, setSearch] = useState('');
     const [calendarState, setCalendarState] = useState({
         title: '',
         viewType: initialView,
@@ -240,30 +259,55 @@ function Scheduler() {
     const [newAppointment, setNewAppointment] = useState(null);
     const periodRef = useRef(null);
     const [selectedAppointment, setSelectedAppointment] = useState(null);
+    const [editingAppointment, setEditingAppointment] = useState(null);
+    const [completingAppointment, setCompletingAppointment] = useState(null);
+
+    const fetchData = useCallback(async () => {
+        const [nextAppointments, nextPets, nextUsers, nextTreatments] =
+            await Promise.all([
+                getAppointments(),
+                getPets(),
+                getUsers(),
+                getTreatments(),
+            ]);
+
+        setAppointments(nextAppointments);
+        setPets(nextPets);
+        setUsers(nextUsers);
+        setTreatments(nextTreatments);
+    }, []);
 
     const loadData = useCallback(async () => {
         setLoading(true);
         setLoadError('');
 
         try {
-            const [nextAppointments, nextPets, nextUsers, nextTreatments] =
-                await Promise.all([
-                    getAppointments(),
-                    getPets(),
-                    getUsers(),
-                    getTreatments(),
-                ]);
-
-            setAppointments(nextAppointments);
-            setPets(nextPets);
-            setUsers(nextUsers);
-            setTreatments(nextTreatments);
+            await fetchData();
         } catch {
             setLoadError('No se pudo cargar la agenda. Intentá nuevamente.');
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [fetchData]);
+
+    const refreshData = useCallback(
+        async ({ notify = false } = {}) => {
+            setRefreshing(true);
+
+            try {
+                await fetchData();
+
+                if (notify) toast.success('Agenda actualizada.');
+            } catch (err) {
+                toast.error(
+                    err.message || 'No se pudo actualizar la agenda.'
+                );
+            } finally {
+                setRefreshing(false);
+            }
+        },
+        [fetchData, toast]
+    );
 
     useEffect(() => {
         loadData();
@@ -329,7 +373,12 @@ function Scheduler() {
         [users]
     );
 
-    const filteredAppointments = useMemo(() => {
+    const treatmentById = useMemo(
+        () => new Map(treatments.map((treatment) => [treatment.id, treatment])),
+        [treatments]
+    );
+
+    const scopedAppointments = useMemo(() => {
         if (!user) return [];
 
         if (isReceptionist) {
@@ -351,6 +400,76 @@ function Scheduler() {
 
         return [];
     }, [appointments, isReceptionist, isVeterinarian, user, vetFilter]);
+
+    const searchedAppointments = useMemo(() => {
+        const term = search.trim().toLowerCase();
+
+        if (!term) return scopedAppointments;
+
+        return scopedAppointments.filter((appointment) => {
+            const pet = petById.get(appointment.petId);
+            const owner = pet ? userById.get(pet.ownerId) : null;
+            const treatment = treatmentById.get(appointment.treatmentId);
+
+            return [
+                pet?.name,
+                owner?.firstName,
+                owner?.lastName,
+                appointment.reason,
+                treatment?.name,
+            ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase()
+                .includes(term);
+        });
+    }, [
+        petById,
+        scopedAppointments,
+        search,
+        treatmentById,
+        userById,
+    ]);
+
+    const periodAppointments = useMemo(() => {
+        const { start, end } = calendarState;
+
+        if (!start || !end) return searchedAppointments;
+
+        return searchedAppointments.filter((appointment) => {
+            const time = new Date(
+                `${appointment.date}T${appointment.time}:00`
+            ).getTime();
+
+            return time >= start.getTime() && time < end.getTime();
+        });
+    }, [calendarState, searchedAppointments]);
+
+    const statusCounts = useMemo(() => {
+        const counts = {
+            all: periodAppointments.length,
+            pending: 0,
+            confirmed: 0,
+            completed: 0,
+            cancelled: 0,
+        };
+
+        periodAppointments.forEach((appointment) => {
+            if (counts[appointment.status] !== undefined) {
+                counts[appointment.status] += 1;
+            }
+        });
+
+        return counts;
+    }, [periodAppointments]);
+
+    const filteredAppointments = useMemo(() => {
+        if (statusFilter === 'all') return searchedAppointments;
+
+        return searchedAppointments.filter(
+            (appointment) => appointment.status === statusFilter
+        );
+    }, [searchedAppointments, statusFilter]);
 
     const events = useMemo(
         () =>
@@ -418,6 +537,170 @@ function Scheduler() {
         }
     }, [appointments]);
 
+    const handleEventAllow = useCallback(
+        (dropInfo, draggedEvent) => {
+            if (!isReceptionist) return false;
+
+            return OPEN_STATUSES.includes(
+                draggedEvent.extendedProps?.status
+            );
+        },
+        [isReceptionist]
+    );
+
+    const handleEventDrop = useCallback(
+        async (info) => {
+            if (!isReceptionist) {
+                info.revert();
+                return;
+            }
+
+            const appointment = appointments.find(
+                (item) => Number(item.id) === Number(info.event.id)
+            );
+            const start = info.event.start;
+
+            if (!appointment || !start) {
+                info.revert();
+                return;
+            }
+
+            const end =
+                info.event.end ??
+                new Date(start.getTime() + SLOT_MINUTES * 60 * 1000);
+            const durationMinutes = Math.round(
+                (end.getTime() - start.getTime()) / 60000
+            );
+            const time = `${pad(start.getHours())}:${pad(
+                start.getMinutes()
+            )}`;
+
+            try {
+                await updateAppointment(appointment.id, {
+                    date: toISODate(start),
+                    time,
+                    durationMinutes,
+                });
+
+                toast.success(
+                    `Turno de ${
+                        petById.get(appointment.petId)?.name || 'la mascota'
+                    } reprogramado para el ${start.toLocaleDateString(
+                        'es-AR'
+                    )} a las ${time}.`
+                );
+                await refreshData();
+            } catch (err) {
+                info.revert();
+                toast.error(
+                    err.message || 'No se pudo reprogramar el turno.'
+                );
+            }
+        },
+        [appointments, isReceptionist, petById, refreshData, toast]
+    );
+
+    const handleEventResize = useCallback(
+        async (info) => {
+            if (!isReceptionist) {
+                info.revert();
+                return;
+            }
+
+            const appointment = appointments.find(
+                (item) => Number(item.id) === Number(info.event.id)
+            );
+            const start = info.event.start;
+            const end = info.event.end;
+
+            if (!appointment || !start || !end) {
+                info.revert();
+                return;
+            }
+
+            const durationMinutes = Math.round(
+                (end.getTime() - start.getTime()) / 60000
+            );
+
+            if (
+                durationMinutes < SLOT_MINUTES ||
+                durationMinutes % SLOT_MINUTES !== 0
+            ) {
+                info.revert();
+                toast.error(
+                    'La duración debe ser múltiplo de 30 minutos.'
+                );
+                return;
+            }
+
+            try {
+                await updateAppointment(appointment.id, {
+                    durationMinutes,
+                });
+
+                toast.success(
+                    `Turno de ${
+                        petById.get(appointment.petId)?.name || 'la mascota'
+                    } ajustado a ${durationMinutes} minutos.`
+                );
+                await refreshData();
+            } catch (err) {
+                info.revert();
+                toast.error(
+                    err.message || 'No se pudo cambiar la duración.'
+                );
+            }
+        },
+        [appointments, isReceptionist, petById, refreshData, toast]
+    );
+
+    const handleConfirmAppointment = useCallback(
+        async (appointment) => {
+            try {
+                await updateAppointment(appointment.id, {
+                    status: 'confirmed',
+                });
+
+                toast.success('Turno confirmado.');
+                setSelectedAppointment(null);
+                await refreshData();
+            } catch (err) {
+                toast.error(
+                    err.message || 'No se pudo confirmar el turno.'
+                );
+            }
+        },
+        [refreshData, toast]
+    );
+
+    const handleOpenComplete = (appointment) => {
+        setSelectedAppointment(null);
+        setCompletingAppointment(appointment);
+    };
+
+    const handleOpenEdit = (appointment) => {
+        setSelectedAppointment(null);
+        setEditingAppointment(appointment);
+    };
+
+    const handleDeleteAppointment = async (appointment) => {
+        await deleteAppointment(appointment.id);
+        toast.success('Turno eliminado.');
+        setSelectedAppointment(null);
+        await refreshData();
+    };
+
+    const handleViewTreatment = (treatment) => {
+        setSelectedAppointment(null);
+        navigate(`/treatments/${treatment.id}`);
+    };
+
+    const clearFilters = () => {
+        setVetFilter('all');
+        setStatusFilter('all');
+        setSearch('');
+    };
+
     const openNewAppointment = () => {
         setNewAppointment({ date: toISODate(new Date()), time: '' });
     };
@@ -439,6 +722,10 @@ function Scheduler() {
     const roleLabel = isVeterinarian ? 'Veterinario' : 'Recepción';
     const roleColor = isVeterinarian ? 'green' : 'yellow';
     const sidebarItems = isVeterinarian ? VET_SIDEBAR : RECEPTION_SIDEBAR;
+    const hasActiveFilters =
+        statusFilter !== 'all' ||
+        search.trim() !== '' ||
+        (isReceptionist && vetFilter !== 'all');
     const showEmptyNotice = !loading && !loadError && visibleEvents.length === 0;
 
     const selectedPet = selectedAppointment
@@ -484,11 +771,22 @@ function Scheduler() {
                             : 'Consultá los turnos de todos los veterinarios.'
                     }
                     actions={
-                        isReceptionist ? (
-                            <Button onClick={openNewAppointment}>
-                                Nuevo turno
+                        <div className="scheduler__header-actions">
+                            {isReceptionist && (
+                                <Button onClick={openNewAppointment}>
+                                    Nuevo turno
+                                </Button>
+                            )}
+                            <Button
+                                variant="secondary"
+                                onClick={() =>
+                                    refreshData({ notify: true })
+                                }
+                                loading={refreshing}
+                            >
+                                Actualizar
                             </Button>
-                        ) : undefined
+                        </div>
                     }
                 />
 
@@ -626,49 +924,111 @@ function Scheduler() {
                                 </div>
 
                                 <div className="scheduler__meta">
-                                    {isReceptionist && (
-                                        <div className="scheduler__filter">
-                                            <Select
-                                                label="Veterinario"
-                                                options={vetOptions}
-                                                value={vetFilter}
+                                    <div className="scheduler__filters">
+                                        {isReceptionist && (
+                                            <div className="scheduler__filter">
+                                                <Select
+                                                    label="Veterinario"
+                                                    options={vetOptions}
+                                                    value={vetFilter}
+                                                    onChange={(event) =>
+                                                        setVetFilter(
+                                                            event.target.value
+                                                        )
+                                                    }
+                                                />
+                                            </div>
+                                        )}
+
+                                        <div className="scheduler__search">
+                                            <Input
+                                                label="Buscar"
+                                                type="search"
+                                                value={search}
+                                                placeholder="Mascota, cliente o motivo"
                                                 onChange={(event) =>
-                                                    setVetFilter(
-                                                        event.target.value
-                                                    )
+                                                    setSearch(event.target.value)
                                                 }
                                             />
                                         </div>
-                                    )}
+                                    </div>
 
-                                    <ul
-                                        className="scheduler__legend"
-                                        aria-label="Estados de los turnos"
+                                    <div
+                                        className="scheduler__status-filter"
+                                        role="group"
+                                        aria-label="Filtrar turnos por estado"
                                     >
+                                        <button
+                                            type="button"
+                                            className={`scheduler__chip ${
+                                                statusFilter === 'all'
+                                                    ? 'scheduler__chip--active'
+                                                    : ''
+                                            }`}
+                                            aria-pressed={
+                                                statusFilter === 'all'
+                                            }
+                                            onClick={() =>
+                                                setStatusFilter('all')
+                                            }
+                                        >
+                                            Todos
+                                            <span className="scheduler__chip-count">
+                                                {statusCounts.all}
+                                            </span>
+                                        </button>
+
                                         {Object.entries(STATUS).map(
                                             ([key, meta]) => (
-                                                <li
+                                                <button
                                                     key={key}
-                                                    className="scheduler__legend-item"
+                                                    type="button"
+                                                    className={`scheduler__chip ${
+                                                        statusFilter === key
+                                                            ? 'scheduler__chip--active'
+                                                            : ''
+                                                    }`}
+                                                    aria-pressed={
+                                                        statusFilter === key
+                                                    }
+                                                    onClick={() =>
+                                                        setStatusFilter(key)
+                                                    }
                                                 >
                                                     <span
                                                         className={`scheduler__legend-dot scheduler__legend-dot--${key}`}
                                                         aria-hidden="true"
                                                     />
                                                     {meta.label}
-                                                </li>
+                                                    <span className="scheduler__chip-count">
+                                                        {statusCounts[key]}
+                                                    </span>
+                                                </button>
                                             )
                                         )}
-                                    </ul>
+                                    </div>
                                 </div>
 
                                 {showEmptyNotice && (
-                                    <p
+                                    <div
                                         className="scheduler__notice"
                                         role="status"
                                     >
-                                        No hay turnos en este período.
-                                    </p>
+                                        <span>
+                                            {hasActiveFilters
+                                                ? 'No hay turnos que coincidan con los filtros.'
+                                                : 'No hay turnos en este período.'}
+                                        </span>
+                                        {hasActiveFilters && (
+                                            <Button
+                                                size="sm"
+                                                variant="secondary"
+                                                onClick={clearFilters}
+                                            >
+                                                Limpiar filtros
+                                            </Button>
+                                        )}
+                                    </div>
                                 )}
 
                                 <div className="scheduler__calendar">
@@ -687,16 +1047,24 @@ function Scheduler() {
                                         expandRows
                                         firstDay={1}
                                         weekends
-                                        allDaySlot
-                                        allDayText="Todo el día"
+                                        allDaySlot={false}
+                                        businessHours={BUSINESS_HOURS}
+                                        eventConstraint="businessHours"
+                                        selectConstraint="businessHours"
                                         slotMinTime="09:00:00"
                                         slotMaxTime="18:00:00"
                                         slotDuration="00:30:00"
+                                        snapDuration="00:30:00"
                                         slotHeaderInterval="01:00"
                                         slotMinHeight={52}
                                         scrollTime="09:00:00"
                                         nowIndicator
                                         timeZone="local"
+                                        editable={isReceptionist}
+                                        eventStartEditable={isReceptionist}
+                                        eventDurationEditable={isReceptionist}
+                                        eventAllow={handleEventAllow}
+                                        slotEventOverlap={false}
                                         dayMaxEvents={2}
                                         moreLinkText={(count) =>
                                             `+${count} más`
@@ -713,6 +1081,8 @@ function Scheduler() {
                                         datesSet={handleDatesSet}
                                         dateClick={handleDateClick}
                                         eventClick={handleEventClick}
+                                        eventDrop={handleEventDrop}
+                                        eventResize={handleEventResize}
                                         eventContent={renderEventContent}
                                         blockEventInnerClass="scheduler-event__inner scheduler-event__inner--block"
                                         listItemEventInnerClass="scheduler-event__inner scheduler-event__inner--list"
@@ -734,16 +1104,58 @@ function Scheduler() {
                     treatments={treatments}
                     appointments={appointments}
                     onClose={() => setNewAppointment(null)}
-                    onCreated={loadData}
+                    onCreated={() => refreshData()}
                 />
             )}
             <AppointmentDetailsModal
+                key={selectedAppointment?.id ?? 'empty'}
                 appointment={selectedAppointment}
                 pet={selectedPet}
                 owner={selectedOwner}
                 veterinarian={selectedVeterinarian}
                 treatment={selectedTreatment}
+                canManage
                 onClose={() => setSelectedAppointment(null)}
+                onConfirm={() =>
+                    handleConfirmAppointment(selectedAppointment)
+                }
+                onComplete={() =>
+                    handleOpenComplete(selectedAppointment)
+                }
+                onEdit={() => handleOpenEdit(selectedAppointment)}
+                onDelete={() =>
+                    handleDeleteAppointment(selectedAppointment)
+                }
+                onViewTreatment={
+                    isVeterinarian && selectedTreatment
+                        ? () => handleViewTreatment(selectedTreatment)
+                        : undefined
+                }
+            />
+            <EditAppointmentModal
+                isOpen={Boolean(editingAppointment)}
+                appointment={editingAppointment}
+                pets={pets}
+                vets={vets}
+                onClose={() => setEditingAppointment(null)}
+                onUpdated={() => {
+                    setEditingAppointment(null);
+                    refreshData();
+                }}
+            />
+            <CompleteAppointmentModal
+                isOpen={Boolean(completingAppointment)}
+                appointment={completingAppointment}
+                petName={
+                    completingAppointment
+                        ? petById.get(completingAppointment.petId)?.name
+                        : ''
+                }
+                onClose={() => setCompletingAppointment(null)}
+                onCompleted={() => {
+                    setCompletingAppointment(null);
+                    refreshData();
+                }}
             />
         </AppLayout>
     );

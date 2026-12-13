@@ -6,6 +6,12 @@ import './Modal.css'
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+// Los modales pueden anidarse (por ejemplo, confirmar una acción desde otro
+// modal). Solo el último abierto debe responder al teclado y el bloqueo del
+// scroll debe liberarse cuando se cierre el último.
+const modalStack = []
+let overflowBeforeLock = ''
+
 /**
  * Modal — Accessible dialog rendered in a portal.
  *
@@ -34,10 +40,16 @@ function Modal({ isOpen, title, onClose, children, footer }) {
 
     previouslyFocused.current = document.activeElement
     const { body } = document
-    const previousOverflow = body.style.overflow
+    const panel = panelRef.current
+    const instance = { panel }
+
+    if (modalStack.length === 0) {
+      overflowBeforeLock = body.style.overflow
+    }
+
+    modalStack.push(instance)
     body.style.overflow = 'hidden'
 
-    const panel = panelRef.current
     if (panel) {
       const initialFocus =
         panel.querySelector('[data-autofocus]') || panel.querySelector(FOCUSABLE_SELECTOR) || panel
@@ -45,6 +57,8 @@ function Modal({ isOpen, title, onClose, children, footer }) {
     }
 
     const handleKeyDown = (event) => {
+      if (modalStack[modalStack.length - 1] !== instance) return
+
       if (event.key === 'Escape') {
         onCloseRef.current()
         return
@@ -74,7 +88,14 @@ function Modal({ isOpen, title, onClose, children, footer }) {
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
-      body.style.overflow = previousOverflow
+
+      const index = modalStack.indexOf(instance)
+      if (index !== -1) modalStack.splice(index, 1)
+
+      if (modalStack.length === 0) {
+        body.style.overflow = overflowBeforeLock
+      }
+
       if (previouslyFocused.current instanceof HTMLElement) {
         previouslyFocused.current.focus()
       }

@@ -30,6 +30,12 @@
 
 /* Barra de herramientas -------------------------------------------------- */
 
+.scheduler__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .scheduler__toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -110,34 +116,88 @@
 
 .scheduler__meta {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-3) 0;
 }
 
-.scheduler__filter {
-  flex: 0 1 16rem;
-  min-width: 0;
-}
-
-.scheduler__legend {
+.scheduler__filters {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  margin: 0 0 0 auto;
-  padding: 0;
-  list-style: none;
+  align-items: flex-end;
+  gap: var(--space-3);
 }
 
-.scheduler__legend-item {
+.scheduler__filter {
+  flex: 0 1 16rem;
+  min-width: 12rem;
+}
+
+.scheduler__search {
+  flex: 1 1 18rem;
+  min-width: 12rem;
+  max-width: 24rem;
+}
+
+.scheduler__status-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.scheduler__chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
   color: var(--color-text-muted);
+  font-family: inherit;
   font-size: var(--font-size-xs);
-  white-space: nowrap;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.scheduler__chip:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.scheduler__chip:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.scheduler__chip--active {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.scheduler__chip-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.scheduler__chip--active .scheduler__chip-count {
+  background-color: var(--color-primary);
+  color: var(--color-text-inverse);
 }
 
 .scheduler__legend-dot {
@@ -163,6 +223,11 @@
 }
 
 .scheduler__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
@@ -203,7 +268,7 @@
 }
 
 /* En Mes el tema agrega un punto propio; usamos solo el del estado. */
-.scheduler .scheduler-event > div:empty {
+.scheduler .scheduler-event:has(.scheduler-event__month) > div:empty {
   display: none;
 }
 
@@ -245,6 +310,48 @@
   --scheduler-color: var(--color-danger);
   --scheduler-soft: var(--color-danger-soft);
   --scheduler-text: var(--color-danger-text);
+}
+
+/* Arrastre y redimensión -------------------------------------------------- */
+
+.scheduler .fc-event-draggable {
+  cursor: grab;
+}
+
+.scheduler .fc-event-draggable:active {
+  cursor: grabbing;
+}
+
+.scheduler .fc-event-dragging,
+.scheduler .fc-event-resizing {
+  z-index: 5;
+  opacity: 0.85;
+}
+
+.scheduler .fc-event-dragging .scheduler-event__body,
+.scheduler .fc-event-resizing .scheduler-event__body {
+  box-shadow: var(--shadow-lg);
+}
+
+/* El tema classic oculta el resizer del mouse. Lo mostramos al pasar el
+   puntero o al enfocar el turno para que la altura se pueda ajustar. */
+.scheduler .scheduler-event:hover .fc-Mw,
+.scheduler .scheduler-event:focus-visible .fc-Mw {
+  display: block;
+}
+
+.scheduler .scheduler-event:hover .fc-Mw::after,
+.scheduler .scheduler-event:focus-visible .fc-Mw::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 2rem;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-full);
+  background-color: var(--scheduler-color);
+  opacity: 0.6;
 }
 
 .scheduler-event__body {
@@ -359,12 +466,15 @@
     margin-left: 0;
   }
 
-  .scheduler__filter {
-    flex-basis: 100%;
+  .scheduler__filters {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .scheduler__legend {
-    margin-left: 0;
+  .scheduler__filter,
+  .scheduler__search {
+    flex-basis: auto;
+    max-width: none;
   }
 
   .scheduler__calendar {
