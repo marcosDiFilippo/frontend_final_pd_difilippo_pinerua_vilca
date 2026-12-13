@@ -23,12 +23,11 @@ import PaymentModal from './PaymentModal';
 import './AdminPaymentsPage.css';
 
 const SIDEBAR_ITEMS = [
-    { href: '/dashboard', label: 'Panel' },
-    { href: '/users', label: 'Usuarios' },
+    { href: '/home', label: 'Inicio' },
+    { href: '/schedule', label: 'Mi agenda' },
     { href: '/appointments', label: 'Turnos' },
-    { href: '/treatments', label: 'Tratamientos' },
-    { href: '/history', label: 'Historial clínico' },
-    { href: '/payments', label: 'Pagos y balance', isActive: true },
+    { href: '/clients', label: 'Clientes y mascotas' },
+    { href: '/payments', label: 'Pagos', isActive: true },
     { href: '/profile', label: 'Mi perfil' },
 ];
 
@@ -62,7 +61,7 @@ const getPaymentStatus = (paid, amount) => {
     return 'paid';
 };
 
-function AdminPaymentsPage() {
+function ReceptionistPaymentsPage() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
 
@@ -194,14 +193,14 @@ function AdminPaymentsPage() {
         <AppLayout
             sidebarItems={SIDEBAR_ITEMS}
             userName={`${user.firstName} ${user.lastName}`}
-            roleLabel="Administrador"
-            roleColor="blue"
+            roleLabel="Recepción"
+            roleColor="yellow"
             onLogout={handleLogout}
         >
             <div className="admin-payments">
                 <PageHeader
-                    title="Pagos y balance"
-                    subtitle="Consultá la facturación, los pagos y los saldos pendientes de todas las mascotas."
+                    title="Pagos"
+                    subtitle="Registrá y consultá los pagos de los turnos."
                     actions={
                         <Button
                             onClick={() => openCreatePayment()}
@@ -374,6 +373,7 @@ function AdminPaymentsPage() {
                                                     onClick={() =>
                                                         openEditPayment(row)
                                                     }
+                                                    iconOnly={true}
                                                 />
                                                 <DeleteButton
                                                     onConfirm={() =>
@@ -386,6 +386,7 @@ function AdminPaymentsPage() {
                                                     } de ${formatMoney(
                                                         row.amount
                                                     )}? Esta acción no se puede deshacer.`}
+                                                    iconOnly={true}
                                                 />
                                             </div>
                                         ),
@@ -415,4 +416,4 @@ function AdminPaymentsPage() {
     );
 }
 
-export default AdminPaymentsPage;
+export default ReceptionistPaymentsPage;
