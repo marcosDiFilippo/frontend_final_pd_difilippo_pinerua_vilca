@@ -15,15 +15,15 @@
   visibility: hidden;
   transform: translateX(-100%);
   transition:
-    transform var(--transition-fast),
-    visibility 0s linear 150ms;
+    transform var(--transition-base),
+    visibility 0s linear var(--motion-duration-base);
 }
 
 .sidebar--open {
   visibility: visible;
   transform: translateX(0);
   transition:
-    transform var(--transition-fast),
+    transform var(--transition-base),
     visibility 0s linear 0s;
 }
 

@@ -261,7 +261,7 @@
     background: linear-gradient(160deg, var(--color-white) 0%, var(--color-accent-soft) 100%);
     box-shadow: var(--shadow-lg);
     transform: rotate(1.2deg);
-    transition: transform 0.4s ease;
+    transition: transform var(--transition-slow);
 }
 
 .landing-hero__frame:hover {
@@ -718,8 +718,8 @@
     opacity: 0;
     transform: translateY(26px);
     transition:
-            opacity 0.6s ease,
-            transform 0.6s ease;
+            opacity var(--transition-slow),
+            transform var(--transition-slow);
 }
 
 .landing-reveal.is-visible {
@@ -822,20 +822,5 @@
     .landing-cta__actions {
         flex-direction: column;
         align-items: stretch;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .landing-reveal {
-        opacity: 1;
-        transform: none;
-        transition: none;
-    }
-
-    .landing-hero__content,
-    .landing-hero__art,
-    .landing-hero__float,
-    .landing-marquee__track {
-        animation: none;
     }
 }

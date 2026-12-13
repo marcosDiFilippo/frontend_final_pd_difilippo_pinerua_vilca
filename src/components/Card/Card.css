@@ -32,8 +32,8 @@
 .card--clickable {
   cursor: pointer;
   transition:
-    box-shadow var(--transition-fast),
-    transform var(--transition-fast);
+    box-shadow var(--transition-base),
+    transform var(--transition-base);
 }
 
 .card--clickable:hover {
