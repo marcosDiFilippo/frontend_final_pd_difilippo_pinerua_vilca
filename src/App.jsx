@@ -5,7 +5,7 @@ import { AuthProvider, Login, ProtectedRoute, Register, useAuth } from '@/featur
 import { RoleHome, AdminHomePage } from '@/features/home';
 import { ClientPetsPage, VetPetsPage } from '@/features/pets';
 import { ClientAppointmentsPage, Scheduler, ReceptionistAppointmentsPage, AdminAppointmentsPage } from '@/features/appointments';
-import { AdminTreatmentsPage, ClientTreatmentsPage, TreatmentDetailPage, VetTreatmentsPage } from '@/features/treatments';
+import { TreatmentsManagementPage, ClientTreatmentsPage, TreatmentDetailPage, VetTreatmentsPage } from '@/features/treatments';
 import { AdminHistoryPage, ClientHistoryPage, VetHistoryPage } from '@/features/history';
 import { AdminPaymentsPage, ClientPaymentsPage, ReceptionistPaymentsPage } from '@/features/payments';
 import { ProfilePage } from '@/features/profile';
@@ -36,8 +36,11 @@ function PetsRoute() {
 function TreatmentsRoute() {
   const { user } = useAuth();
 
-  if (user?.role === 'admin') {
-    return <AdminTreatmentsPage />;
+  if (
+    user?.role === 'admin' ||
+    user?.role === 'receptionist'
+  ) {
+    return <TreatmentsManagementPage />;
   }
 
   if (user?.role === 'veterinarian') {
@@ -124,7 +127,7 @@ function App() {
             <Route
               path="/treatments"
               element={
-                <ProtectedRoute allowedRoles={['client', 'admin', 'veterinarian']}>
+                <ProtectedRoute allowedRoles={['client', 'admin', 'veterinarian', 'receptionist']}>
                   <TreatmentsRoute />
                 </ProtectedRoute>
               }
@@ -133,7 +136,7 @@ function App() {
             <Route
               path="/treatments/:treatmentId"
               element={
-                <ProtectedRoute allowedRoles={['client', 'admin', 'veterinarian']}>
+                <ProtectedRoute allowedRoles={['client', 'admin', 'veterinarian', 'receptionist']}>
                   <TreatmentDetailPage />
                 </ProtectedRoute>
               }

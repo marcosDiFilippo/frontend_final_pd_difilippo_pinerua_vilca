@@ -315,6 +315,7 @@ function TreatmentDetailPage() {
         treatment &&
         treatment.status === 'active' &&
         (user.role === 'admin' ||
+            user.role === 'receptionist' ||
             (user.role === 'veterinarian' &&
                 Number(treatment.veterinarianId) === Number(user.id)))
     );

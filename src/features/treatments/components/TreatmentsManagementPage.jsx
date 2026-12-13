@@ -19,8 +19,9 @@ import Card from '@/components/Card/Card';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import PageHeader from '@/components/PageHeader/PageHeader';
 import Table from '@/components/Table/Table';
+import CreateTreatmentModal from './CreateTreatmentModal';
 
-function AdminTreatmentsPage() {
+function TreatmentsManagementPage() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
 
@@ -29,6 +30,7 @@ function AdminTreatmentsPage() {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
+    const [createOpen, setCreateOpen] = useState(false);
 
     const loadData = useCallback(async () => {
         try {
@@ -151,6 +153,9 @@ function AdminTreatmentsPage() {
     const roleMeta = getRoleMeta(user.role);
     const sidebarItems = getTreatmentSidebar(user.role);
     const displayName = getDisplayName(user);
+    const vets = users.filter(
+        (item) => item.role === 'veterinarian' && item.active !== false
+    );
 
     return (
         <AppLayout
@@ -163,7 +168,20 @@ function AdminTreatmentsPage() {
             <div className="admin-treatments">
                 <PageHeader
                     title="Tratamientos"
-                    subtitle="Consultá todos los tratamientos registrados en PataSana."
+                    subtitle="Consultá y gestioná los tratamientos de todos los veterinarios."
+                    actions={
+                        <Button
+                            onClick={() => setCreateOpen(true)}
+                            disabled={vets.length === 0}
+                            title={
+                                vets.length === 0
+                                    ? 'No hay veterinarios activos disponibles.'
+                                    : undefined
+                            }
+                        >
+                            Nuevo tratamiento
+                        </Button>
+                    }
                 />
 
                 <Card>
@@ -186,8 +204,18 @@ function AdminTreatmentsPage() {
                     )}
                 </Card>
             </div>
+
+            {createOpen && (
+                <CreateTreatmentModal
+                    isOpen
+                    pets={pets}
+                    vets={vets}
+                    onClose={() => setCreateOpen(false)}
+                    onCreated={loadData}
+                />
+            )}
         </AppLayout>
     );
 }
 
-export default AdminTreatmentsPage;
+export default TreatmentsManagementPage;

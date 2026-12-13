@@ -82,6 +82,7 @@ const RECEPTION_SIDEBAR = [
     { href: '/home', label: 'Inicio' },
     { href: '/schedule', label: 'Mi agenda', isActive: true },
     { href: '/appointments', label: 'Turnos' },
+    { href: '/treatments', label: 'Tratamientos' },
     { href: '/clients', label: 'Clientes y mascotas' },
     { href: '/payments', label: 'Pagos' },
     { href: '/profile', label: 'Mi perfil' },

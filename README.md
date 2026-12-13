@@ -31,7 +31,7 @@ Cubre cuatro perfiles:
 |---|---|
 | `client` | Cliente y dueño de mascotas: gestiona sus mascotas, turnos, tratamientos, historial y pagos. |
 | `veterinarian` | Veterinario: agenda, turnos, tratamientos, sesiones, mascotas e historial. |
-| `receptionist` | Recepción: agenda general, turnos, clientes y pagos. |
+| `receptionist` | Recepción: agenda general, turnos, tratamientos, clientes y pagos. |
 | `admin` | Administrador: panel, usuarios, turnos, tratamientos, historial, pagos y balance. |
 
 ---
@@ -178,8 +178,8 @@ El administrador es redirigido a `/dashboard` después del login; el resto de lo
 | `/schedule` | Agenda con FullCalendar | `veterinarian`, `receptionist` |
 | `/pets` | Mascotas | `client`, `veterinarian` |
 | `/appointments` | Turnos | `client`, `receptionist`, `admin` |
-| `/treatments` | Tratamientos | `client`, `veterinarian`, `admin` |
-| `/treatments/:treatmentId` | Detalle del tratamiento | `client`, `veterinarian`, `admin` |
+| `/treatments` | Tratamientos | `client`, `veterinarian`, `receptionist`, `admin` |
+| `/treatments/:treatmentId` | Detalle del tratamiento | `client`, `veterinarian`, `receptionist`, `admin` |
 | `/history` | Historial clínico | `client`, `veterinarian`, `admin` |
 | `/payments` | Pagos y balance | `client`, `receptionist`, `admin` |
 | `/profile` | Perfil y cambio de contraseña | Todos los roles |
@@ -357,6 +357,8 @@ La especificación completa está en `backend/AUTH.md`.
 - Agenda general con filtro por veterinario.
 - Creación, reprogramación, edición y eliminación de turnos.
 - Drag & drop y resize de turnos.
+- ABM de tratamientos de todos los veterinarios.
+- Agendamiento de sesiones, edición de observaciones y cancelación de tratamientos.
 - Consulta de clientes y mascotas.
 - Registro, edición y eliminación de pagos.
 - Confirmación y atención de turnos.
@@ -365,6 +367,7 @@ La especificación completa está en `backend/AUTH.md`.
 
 - Panel general.
 - Administración de usuarios y roles.
+- ABM de tratamientos de todos los veterinarios.
 - Supervisión de turnos, tratamientos, historial y pagos.
 - Reportes y balance.
 
@@ -395,6 +398,31 @@ La agenda de `/schedule` usa FullCalendar 7 e incluye:
 - Reversión automática y toast si la API rechaza el cambio.
 - Ocultamiento de la fila “Todo el día”.
 - Horario de atención de 09:00 a 17:30.
+
+---
+
+## Tratamientos
+
+La gestión de tratamientos se adapta al rol:
+
+| Rol | Alcance |
+|---|---|
+| `client` | Consulta los tratamientos de sus mascotas, sin edición. |
+| `veterinarian` | ABM de sus propios tratamientos y sesiones. |
+| `receptionist` | ABM de tratamientos de todos los veterinarios. |
+| `admin` | ABM de tratamientos de todos los veterinarios. |
+
+La página de gestión permite:
+
+- Listar todos los tratamientos con mascota, propietario, veterinario, sesiones, inicio y estado.
+- Crear un tratamiento eligiendo veterinario responsable.
+- Ver el detalle.
+- Editar nombre, observaciones, cantidad de sesiones y fecha de inicio.
+- Agendar sesiones.
+- Cancelar el tratamiento.
+- Eliminar el tratamiento con confirmación.
+
+El veterinario no ve ni puede operar tratamientos de otros profesionales. El backend refuerza esa restricción aunque se intente acceder por URL o API.
 
 ---
 

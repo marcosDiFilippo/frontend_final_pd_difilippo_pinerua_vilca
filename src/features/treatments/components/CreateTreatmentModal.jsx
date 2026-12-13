@@ -9,8 +9,9 @@ import useToast from '@/components/Toast/useToast';
 import { createTreatment } from '../api';
 import './TreatmentModal.css';
 
-const emptyForm = (today) => ({
+const emptyForm = (today, veterinarianId) => ({
     petId: '',
+    vetId: veterinarianId ? String(veterinarianId) : '',
     name: '',
     notes: '',
     totalSessions: '1',
@@ -23,13 +24,15 @@ const emptyForm = (today) => ({
  * @param {object} props
  * @param {boolean} props.isOpen Si el modal está abierto.
  * @param {Array<object>} props.pets Mascotas disponibles.
- * @param {number} props.veterinarianId Veterinario responsable.
+ * @param {Array<object>} [props.vets] Veterinarios disponibles para admin/recepción.
+ * @param {number} [props.veterinarianId] Veterinario fijo para el rol veterinario.
  * @param {Function} props.onClose Cierra el modal.
  * @param {Function} [props.onCreated] Se ejecuta después de crear el tratamiento.
  */
 function CreateTreatmentModal({
     isOpen,
     pets = [],
+    vets = [],
     veterinarianId,
     onClose,
     onCreated,
@@ -37,11 +40,17 @@ function CreateTreatmentModal({
     const toast = useToast();
     const formId = useId();
     const [today] = useState(() => toISODate(new Date()));
-    const [form, setForm] = useState(() => emptyForm(today));
+    const [form, setForm] = useState(() =>
+        emptyForm(today, veterinarianId)
+    );
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
 
     const activePets = pets.filter((pet) => pet.active !== false);
+    const activeVets = vets.filter(
+        (vet) => vet.active !== false && vet.role === 'veterinarian'
+    );
+    const requiresVetSelection = !veterinarianId;
 
     const updateField = (field) => (event) => {
         setForm((current) => ({ ...current, [field]: event.target.value }));
@@ -51,6 +60,9 @@ function CreateTreatmentModal({
     const validate = () => {
         const nextErrors = {};
 
+        if (requiresVetSelection && !form.vetId) {
+            nextErrors.vetId = 'Elegí el veterinario.';
+        }
         if (!form.petId) nextErrors.petId = 'Elegí la mascota.';
         if (!form.name.trim()) nextErrors.name = 'Ingresá el nombre del tratamiento.';
         if (!form.startDate) nextErrors.startDate = 'Elegí la fecha de inicio.';
@@ -85,7 +97,7 @@ function CreateTreatmentModal({
         try {
             await createTreatment({
                 petId: Number(form.petId),
-                veterinarianId,
+                veterinarianId: Number(veterinarianId ?? form.vetId),
                 name: form.name.trim(),
                 notes: form.notes.trim(),
                 totalSessions: Number(form.totalSessions),
@@ -122,7 +134,10 @@ function CreateTreatmentModal({
                         type="submit"
                         form={formId}
                         loading={saving}
-                        disabled={activePets.length === 0}
+                        disabled={
+                            activePets.length === 0 ||
+                            (requiresVetSelection && activeVets.length === 0)
+                        }
                     >
                         Guardar tratamiento
                     </Button>
@@ -140,6 +155,22 @@ function CreateTreatmentModal({
                 onSubmit={handleSubmit}
                 noValidate
             >
+                {requiresVetSelection && (
+                    <Select
+                        label="Veterinario"
+                        options={activeVets.map((vet) => ({
+                            value: String(vet.id),
+                            label: `Dr. ${vet.firstName} ${vet.lastName}`,
+                        }))}
+                        value={form.vetId}
+                        onChange={updateField('vetId')}
+                        placeholder="Elegí un veterinario"
+                        error={errors.vetId}
+                        disabled={activeVets.length === 0}
+                        data-autofocus
+                    />
+                )}
+
                 <Select
                     label="Mascota"
                     options={activePets.map((pet) => ({
@@ -151,7 +182,7 @@ function CreateTreatmentModal({
                     placeholder="Elegí una mascota"
                     error={errors.petId}
                     disabled={activePets.length === 0}
-                    data-autofocus
+                    {...(!requiresVetSelection ? { 'data-autofocus': true } : {})}
                 />
 
                 <Input
@@ -196,6 +227,13 @@ function CreateTreatmentModal({
                         maxLength={500}
                     />
                 </div>
+
+                {requiresVetSelection && activeVets.length === 0 && (
+                    <p className="treatment-modal__notice">
+                        No hay veterinarios activos disponibles. Activá o creá
+                        un veterinario antes de cargar un tratamiento.
+                    </p>
+                )}
 
                 {activePets.length === 0 && (
                     <p className="treatment-modal__notice">

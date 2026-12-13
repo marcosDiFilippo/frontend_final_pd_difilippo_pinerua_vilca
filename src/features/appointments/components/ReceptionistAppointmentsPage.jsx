@@ -72,6 +72,7 @@ const SIDEBAR_ITEMS = [
     { href: '/home', label: 'Inicio' },
     { href: '/schedule', label: 'Mi agenda' },
     { href: '/appointments', label: 'Turnos', isActive: true },
+    { href: '/treatments', label: 'Tratamientos' },
     { href: '/clients', label: 'Clientes y mascotas' },
     { href: '/payments', label: 'Pagos' },
     { href: '/profile', label: 'Mi perfil' },
