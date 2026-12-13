@@ -1,5 +1,11 @@
 import axios from 'axios';
 
+import {
+  isAuthFlowRequest,
+  isSessionError,
+  redirectToHomeOnce,
+} from './session';
+
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   withCredentials: true,
@@ -11,6 +17,14 @@ const api = axios.create({
 api.interceptors.response.use(
     (response) => response,
     (error) => {
+      if (isSessionError(error) && !isAuthFlowRequest(error.config)) {
+        redirectToHomeOnce();
+
+        // La redirección reemplaza el documento. La promesa queda pendiente
+        // a propósito para que ningún catch local pinte el error de sesión.
+        return new Promise(() => {});
+      }
+
       const apiError = error.response?.data?.error;
 
       const normalized = new Error(
