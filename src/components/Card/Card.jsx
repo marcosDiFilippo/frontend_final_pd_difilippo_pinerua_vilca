@@ -12,10 +12,18 @@ import './Card.css'
  * @param {React.ReactNode} [props.footer] Optional footer content.
  * @param {React.ReactNode} props.children Body content.
  * @param {Function} [props.onClick] Makes the card clickable.
+ * @param {string} [props.className] Additional CSS classes.
  */
-function Card({ title, footer, children, onClick }) {
+function Card({ title, footer, children, onClick, className }) {
   const titleId = useId()
   const isClickable = typeof onClick === 'function'
+  const classes = [
+    'card',
+    isClickable ? 'card--clickable' : null,
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   const handleKeyDown = (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -26,7 +34,7 @@ function Card({ title, footer, children, onClick }) {
 
   return (
     <section
-      className={isClickable ? 'card card--clickable' : 'card'}
+      className={classes}
       aria-labelledby={title ? titleId : undefined}
       role={isClickable ? 'button' : undefined}
       tabIndex={isClickable ? 0 : undefined}

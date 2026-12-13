@@ -22,10 +22,21 @@ const TREND_ICONS = {
  * @param {React.ReactNode} [props.icon] Decorative icon.
  * @param {string} [props.trend] Trend text, e.g. "+12% vs. mes anterior".
  * @param {'up'|'down'|'flat'} [props.trendDirection='flat'] Trend direction.
+ * @param {'default'|'info'|'success'|'danger'} [props.tone='default'] Semantic tone.
  */
-function StatCard({ label, value, icon, trend, trendDirection = 'flat' }) {
+function StatCard({
+  label,
+  value,
+  icon,
+  trend,
+  trendDirection = 'flat',
+  tone = 'default',
+}) {
+  const toneClass =
+    tone !== 'default' ? `stat-card-card stat-card-card--${tone}` : undefined
+
   return (
-    <Card>
+    <Card className={toneClass}>
       <div className="stat-card">
         {icon && (
           <span className="stat-card__icon" aria-hidden="true">

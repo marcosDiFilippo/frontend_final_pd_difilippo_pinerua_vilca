@@ -211,9 +211,21 @@ function ClientPaymentsPage() {
                 />
 
                 <div className="client-payments__totals">
-                    <StatCard label="Total facturado" value={formatMoney(totals.billed)} />
-                    <StatCard label="Total pagado" value={formatMoney(totals.paid)} />
-                    <StatCard label="Saldo adeudado" value={formatMoney(totals.balance)} />
+                    <StatCard
+                        tone="info"
+                        label="Total facturado"
+                        value={formatMoney(totals.billed)}
+                    />
+                    <StatCard
+                        tone="success"
+                        label="Total pagado"
+                        value={formatMoney(totals.paid)}
+                    />
+                    <StatCard
+                        tone="danger"
+                        label="Saldo adeudado"
+                        value={formatMoney(totals.balance)}
+                    />
                 </div>
 
                 <Card title="Atenciones realizadas">

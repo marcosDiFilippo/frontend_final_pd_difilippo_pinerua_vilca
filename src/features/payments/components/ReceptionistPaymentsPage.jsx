@@ -228,14 +228,17 @@ function ReceptionistPaymentsPage() {
                     <>
                         <div className="admin-payments__totals">
                             <StatCard
+                                tone="info"
                                 label="Total facturado"
                                 value={formatMoney(totals.billed)}
                             />
                             <StatCard
+                                tone="success"
                                 label="Total pagado"
                                 value={formatMoney(totals.paid)}
                             />
                             <StatCard
+                                tone="danger"
                                 label="Saldo adeudado"
                                 value={formatMoney(totals.balance)}
                             />
