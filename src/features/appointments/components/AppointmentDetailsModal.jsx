@@ -3,7 +3,9 @@ import { useState } from 'react';
 import Badge from '@/components/Badge/Badge';
 import Button from '@/components/Button/Button';
 import DeleteButton from '@/components/DeleteButton/DeleteButton';
+import EditButton from '@/components/EditButton/EditButton';
 import Modal from '@/components/Modal/Modal';
+import { addMinutesToTime, formatSlotRange } from '../utils';
 import './AppointmentDetailsModal.css';
 
 const STATUS = {
@@ -27,7 +29,7 @@ const SEX = {
 };
 
 const formatDate = (date) => {
-    if (!date) return '—';
+    if (!date) return 'Sin fecha';
 
     const [year, month, day] = String(date).split('-');
     if (!year || !month || !day) return date;
@@ -95,13 +97,27 @@ function AppointmentDetailsModal({
         }
     };
 
-    const time = appointment.time
-        ? String(appointment.time).slice(0, 5)
-        : '—';
+    const date = appointment.date ?? appointment.appointmentDate;
+    const timeValue = appointment.time ?? appointment.appointmentTime;
+    const time = timeValue ? String(timeValue).slice(0, 5) : '—';
+    const durationMinutes = Number(appointment.durationMinutes) || 30;
+    const endTime =
+        time === '—' ? '—' : addMinutesToTime(time, durationMinutes);
+    const rangeLabel =
+        time === '—' ? 'Sin horario' : formatSlotRange(time, durationMinutes);
     const status = STATUS[appointment.status] || {
         label: appointment.status || 'Sin estado',
         color: 'gray',
     };
+    const petName = pet?.name || 'Mascota';
+    const ownerName = owner
+        ? `${owner.firstName} ${owner.lastName}`.trim()
+        : 'Sin datos';
+    const veterinarianName = veterinarian
+        ? `${veterinarian.firstName} ${veterinarian.lastName}`.trim()
+        : 'Sin datos';
+    const notes = appointment.notes?.trim();
+
     const canConfirm =
         canManage && appointment.status === 'pending' && onConfirm;
     const canComplete =
@@ -118,6 +134,7 @@ function AppointmentDetailsModal({
         <Modal
             isOpen={Boolean(appointment)}
             title="Detalles del turno"
+            size="lg"
             onClose={handleClose}
             footer={
                 <div className="appointment-details__actions">
@@ -148,14 +165,10 @@ function AppointmentDetailsModal({
                     )}
 
                     {canEdit && (
-                        <Button
-                            size="sm"
-                            variant="edit"
+                        <EditButton
                             onClick={onEdit}
                             disabled={isBusy}
-                        >
-                            Editar
-                        </Button>
+                        />
                     )}
 
                     {treatment && onViewTreatment && (
@@ -172,9 +185,9 @@ function AppointmentDetailsModal({
                     {canDelete && (
                         <DeleteButton
                             title="Eliminar turno"
-                            message={`Se eliminará el turno de ${
-                                pet?.name || 'la mascota'
-                            } del ${formatDate(appointment.date)} a las ${time}. También se eliminarán los pagos asociados.`}
+                            message={`Se eliminará el turno de ${petName} del ${formatDate(
+                                date
+                            )} a las ${time}. También se eliminarán los pagos asociados.`}
                             onConfirm={onDelete}
                             disabled={isBusy}
                         />
@@ -192,63 +205,118 @@ function AppointmentDetailsModal({
             }
         >
             <div className="appointment-details">
-                <div className="appointment-details__status">
-                    <span>Estado</span>
+                <div className="appointment-details__summary">
+                    <div className="appointment-details__summary-main">
+                        <span className="appointment-details__eyebrow">
+                            Turno
+                        </span>
+                        <p className="appointment-details__summary-title">
+                            {petName}
+                        </p>
+                        <p className="appointment-details__summary-meta">
+                            {formatDate(date)} · {rangeLabel}
+                        </p>
+                    </div>
+
                     <Badge color={status.color}>{status.label}</Badge>
                 </div>
 
                 <div className="appointment-details__grid">
-                    <p>
-                        <strong>Fecha:</strong> {formatDate(appointment.date)}
-                    </p>
-                    <p>
-                        <strong>Horario:</strong> {time}
-                    </p>
-                    <p>
-                        <strong>Duración:</strong>{' '}
-                        {appointment.durationMinutes || 30} minutos
-                    </p>
-                    <p>
-                        <strong>Mascota:</strong>{' '}
-                        {pet?.name || 'Sin datos'}
-                    </p>
-                    <p>
-                        <strong>Especie:</strong>{' '}
-                        {SPECIES[pet?.species] || 'Sin datos'}
-                    </p>
-                    <p>
-                        <strong>Sexo:</strong>{' '}
-                        {SEX[pet?.sex] || 'Sin datos'}
-                    </p>
-                    <p>
-                        <strong>Propietario:</strong>{' '}
-                        {owner
-                            ? `${owner.firstName} ${owner.lastName}`
-                            : 'Sin datos'}
-                    </p>
-                    <p>
-                        <strong>Veterinario:</strong>{' '}
-                        {veterinarian
-                            ? `${veterinarian.firstName} ${veterinarian.lastName}`
-                            : 'Sin datos'}
-                    </p>
-                    <p>
-                        <strong>Tratamiento:</strong>{' '}
-                        {treatment?.name || 'Consulta sin tratamiento'}
-                    </p>
-                    <p>
-                        <strong>Motivo:</strong>{' '}
-                        {appointment.reason || 'Sin motivo registrado'}
-                    </p>
-                    <p>
-                        <strong>Importe:</strong>{' '}
-                        {formatAmount(appointment.amount)}
-                    </p>
-                    <p>
-                        <strong>Notas:</strong>{' '}
-                        {appointment.notes || 'Sin notas'}
-                    </p>
+                    <section className="appointment-details__group">
+                        <h3 className="appointment-details__group-title">
+                            Mascota
+                        </h3>
+                        <dl className="appointment-details__fields">
+                            <div>
+                                <dt>Especie</dt>
+                                <dd>
+                                    {SPECIES[pet?.species] || 'Sin datos'}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>Raza</dt>
+                                <dd>{pet?.breed || 'Sin datos'}</dd>
+                            </div>
+                            <div>
+                                <dt>Sexo</dt>
+                                <dd>{SEX[pet?.sex] || 'Sin datos'}</dd>
+                            </div>
+                            <div>
+                                <dt>Propietario</dt>
+                                <dd>{ownerName}</dd>
+                            </div>
+                        </dl>
+                    </section>
+
+                    <section className="appointment-details__group">
+                        <h3 className="appointment-details__group-title">
+                            Horario
+                        </h3>
+                        <dl className="appointment-details__fields">
+                            <div>
+                                <dt>Fecha</dt>
+                                <dd>{formatDate(date)}</dd>
+                            </div>
+                            <div>
+                                <dt>Inicio</dt>
+                                <dd>{time}</dd>
+                            </div>
+                            <div>
+                                <dt>Fin</dt>
+                                <dd>{endTime}</dd>
+                            </div>
+                            <div>
+                                <dt>Duración</dt>
+                                <dd>{durationMinutes} minutos</dd>
+                            </div>
+                        </dl>
+                    </section>
+
+                    <section className="appointment-details__group">
+                        <h3 className="appointment-details__group-title">
+                            Atención
+                        </h3>
+                        <dl className="appointment-details__fields">
+                            <div>
+                                <dt>Veterinario</dt>
+                                <dd>{veterinarianName}</dd>
+                            </div>
+                            <div>
+                                <dt>Tratamiento</dt>
+                                <dd>
+                                    {treatment?.name ||
+                                        'Consulta sin tratamiento'}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>Motivo</dt>
+                                <dd>
+                                    {appointment.reason ||
+                                        'Sin motivo registrado'}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>Importe</dt>
+                                <dd>{formatAmount(appointment.amount)}</dd>
+                            </div>
+                        </dl>
+                    </section>
                 </div>
+
+                <section className="appointment-details__notes">
+                    <h3 className="appointment-details__notes-title">
+                        Notas
+                    </h3>
+                    <p
+                        className={`appointment-details__notes-text${
+                            notes
+                                ? ''
+                                : ' appointment-details__notes-text--empty'
+                        }`}
+                    >
+                        {notes || 'Sin notas registradas.'}
+                    </p>
+                </section>
             </div>
         </Modal>
     );

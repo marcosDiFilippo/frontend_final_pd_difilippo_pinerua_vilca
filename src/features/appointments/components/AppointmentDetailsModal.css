@@ -4,35 +4,138 @@
   gap: var(--space-4);
 }
 
-.appointment-details__status {
+/* Resumen ---------------------------------------------------------------- */
+
+.appointment-details__summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background-color: var(--color-bg);
+  background-color: var(--color-primary-light);
+}
+
+.appointment-details__summary-main {
+  min-width: 0;
+}
+
+.appointment-details__eyebrow {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.appointment-details__summary-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-secondary);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appointment-details__summary-meta {
+  margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
 }
+
+/* Grid de información ---------------------------------------------------- */
 
 .appointment-details__grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3) var(--space-5);
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: var(--space-3);
 }
 
-.appointment-details__grid p {
+.appointment-details__group {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.appointment-details__group-title,
+.appointment-details__notes-title {
+  margin: 0 0 var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.appointment-details__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   margin: 0;
+}
+
+.appointment-details__fields > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.appointment-details__fields dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+}
+
+.appointment-details__fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
   color: var(--color-text);
   font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
 }
 
-.appointment-details__grid strong {
-  color: var(--color-text-muted);
-  font-weight: var(--font-weight-semibold);
+/* Notas ------------------------------------------------------------------ */
+
+.appointment-details__notes {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
 }
+
+.appointment-details__notes-title {
+  margin-bottom: var(--space-2);
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.appointment-details__notes-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.appointment-details__notes-text--empty {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+/* Acciones --------------------------------------------------------------- */
 
 .appointment-details__actions {
   display: flex;
@@ -42,8 +145,13 @@
   width: 100%;
 }
 
-@media (max-width: 600px) {
-  .appointment-details__grid {
-    grid-template-columns: 1fr;
+@media (max-width: 480px) {
+  .appointment-details__summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .appointment-details__summary-title {
+    white-space: normal;
   }
 }

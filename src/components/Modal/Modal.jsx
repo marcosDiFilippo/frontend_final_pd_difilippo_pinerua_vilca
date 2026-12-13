@@ -24,8 +24,9 @@ let overflowBeforeLock = ''
  * @param {Function} props.onClose Close handler.
  * @param {React.ReactNode} props.children Dialog body.
  * @param {React.ReactNode} [props.footer] Optional footer actions.
+ * @param {'md'|'lg'} [props.size='md'] Dialog width.
  */
-function Modal({ isOpen, title, onClose, children, footer }) {
+function Modal({ isOpen, title, onClose, children, footer, size = 'md' }) {
   const titleId = useId()
   const panelRef = useRef(null)
   const previouslyFocused = useRef(null)
@@ -113,7 +114,7 @@ function Modal({ isOpen, title, onClose, children, footer }) {
   return createPortal(
     <div className="modal-overlay" onMouseDown={handleBackdropMouseDown}>
       <div
-        className="modal"
+        className={`modal modal--${size}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

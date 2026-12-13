@@ -47,6 +47,14 @@
   overflow-y: auto;
 }
 
+.modal--lg {
+  max-width: 760px;
+}
+
+.modal--lg .modal__body {
+  padding: var(--space-5);
+}
+
 .modal__footer {
   display: flex;
   flex-wrap: wrap;
