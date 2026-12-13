@@ -4,24 +4,31 @@ import { useAuth } from '@/features/auth';
 import { getAppointments } from '@/features/appointments';
 import { getPets } from '@/features/pets';
 import { getUsers } from '@/features/users';
-import { getPayments } from '../api';
+import { deletePayment, getPayments } from '../api';
 
 import AppLayout from '@/components/AppLayout/AppLayout';
 import Badge from '@/components/Badge/Badge';
 import Button from '@/components/Button/Button';
 import Card from '@/components/Card/Card';
+import DeleteButton from '@/components/DeleteButton/DeleteButton';
+import EditButton from '@/components/EditButton/EditButton';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import PageHeader from '@/components/PageHeader/PageHeader';
 import StatCard from '@/components/StatCard/StatCard';
 import Table from '@/components/Table/Table';
 import Spinner from '@/components/Spinner/Spinner';
+import useToast from '@/components/Toast/useToast';
+
+import PaymentModal from './PaymentModal';
+import './AdminPaymentsPage.css';
 
 const SIDEBAR_ITEMS = [
-    { href: '/home', label: 'Inicio' },
-    { href: '/schedule', label: 'Mi agenda' },
+    { href: '/dashboard', label: 'Panel' },
+    { href: '/users', label: 'Usuarios' },
     { href: '/appointments', label: 'Turnos' },
-    { href: '/clients', label: 'Clientes y mascotas' },
-    { href: '/payments', label: 'Pagos', isActive: true },
+    { href: '/treatments', label: 'Tratamientos' },
+    { href: '/history', label: 'Historial clínico' },
+    { href: '/payments', label: 'Pagos y balance', isActive: true },
     { href: '/profile', label: 'Mi perfil' },
 ];
 
@@ -55,7 +62,7 @@ const getPaymentStatus = (paid, amount) => {
     return 'paid';
 };
 
-function ReceptionistPaymentsPage() {
+function AdminPaymentsPage() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
 
@@ -66,6 +73,9 @@ function ReceptionistPaymentsPage() {
 
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
+    const [paymentModal, setPaymentModal] = useState(null);
+
+    const toast = useToast();
 
     const loadData = useCallback(async () => {
         try {
@@ -107,6 +117,7 @@ function ReceptionistPaymentsPage() {
             : 'Sin datos';
     };
 
+    // Calculamos cuánto se pagó por cada turno completado.
     const billedAppointments = useMemo(() => {
         return appointments
             .filter((a) => a.status === 'completed')
@@ -128,6 +139,7 @@ function ReceptionistPaymentsPage() {
             .sort((a, b) => b.date.localeCompare(a.date));
     }, [appointments, payments]);
 
+    // Calculamos los totales generales.
     const totals = useMemo(
         () =>
             billedAppointments.reduce(
@@ -141,6 +153,7 @@ function ReceptionistPaymentsPage() {
         [billedAppointments]
     );
 
+    // Relacionamos cada pago con su turno.
     const allPayments = useMemo(() => {
         const appointmentsById = Object.fromEntries(
             billedAppointments.map((a) => [a.id, a])
@@ -163,37 +176,58 @@ function ReceptionistPaymentsPage() {
         navigate('/');
     };
 
+    const openCreatePayment = (appointmentId = null) => {
+        setPaymentModal({ mode: 'create', appointmentId });
+    };
+
+    const openEditPayment = (payment) => {
+        setPaymentModal({ mode: 'edit', payment });
+    };
+
+    const handleDeletePayment = async (payment) => {
+        await deletePayment(payment.id);
+        toast.success('Pago eliminado correctamente.');
+        await loadData();
+    };
+
     return (
         <AppLayout
             sidebarItems={SIDEBAR_ITEMS}
             userName={`${user.firstName} ${user.lastName}`}
-            roleLabel="Recepción"
-            roleColor="yellow"
+            roleLabel="Administrador"
+            roleColor="blue"
             onLogout={handleLogout}
         >
-            <div className="reception-payments">
+            <div className="admin-payments">
                 <PageHeader
-                    title="Pagos"
-                    subtitle="Consultá los pagos registrados y los saldos pendientes."
+                    title="Pagos y balance"
+                    subtitle="Consultá la facturación, los pagos y los saldos pendientes de todas las mascotas."
+                    actions={
+                        <Button
+                            onClick={() => openCreatePayment()}
+                            disabled={billedAppointments.every(
+                                (appointment) =>
+                                    appointment.balance <= 0
+                            )}
+                        >
+                            Registrar pago
+                        </Button>
+                    }
                 />
 
                 {loading ? (
-                    <div className="reception-payments__center">
+                    <div className="admin-payments__center">
                         <Spinner label="Cargando pagos" />
                     </div>
                 ) : loadError ? (
                     <EmptyState
                         title="No se pudieron cargar los pagos"
                         message={loadError}
-                        action={
-                            <Button onClick={loadData}>
-                                Reintentar
-                            </Button>
-                        }
+                        action={<Button onClick={loadData}>Reintentar</Button>}
                     />
                 ) : (
                     <>
-                        <div className="reception-payments__totals">
+                        <div className="admin-payments__totals">
                             <StatCard
                                 label="Total facturado"
                                 value={formatMoney(totals.billed)}
@@ -214,17 +248,20 @@ function ReceptionistPaymentsPage() {
                                     {
                                         key: 'date',
                                         header: 'Fecha',
-                                        render: (row) => formatDate(row.date),
+                                        render: (row) =>
+                                            formatDate(row.date),
                                     },
                                     {
                                         key: 'pet',
                                         header: 'Mascota',
-                                        render: (row) => getPetName(row.petId),
+                                        render: (row) =>
+                                            getPetName(row.petId),
                                     },
                                     {
                                         key: 'owner',
                                         header: 'Propietario',
-                                        render: (row) => getOwnerName(row.petId),
+                                        render: (row) =>
+                                            getOwnerName(row.petId),
                                     },
                                     {
                                         key: 'reason',
@@ -233,26 +270,57 @@ function ReceptionistPaymentsPage() {
                                     {
                                         key: 'amount',
                                         header: 'Importe',
-                                        render: (row) => formatMoney(row.amount),
+                                        render: (row) =>
+                                            formatMoney(row.amount),
                                     },
                                     {
                                         key: 'paid',
                                         header: 'Pagado',
-                                        render: (row) => formatMoney(row.paid),
+                                        render: (row) =>
+                                            formatMoney(row.paid),
                                     },
                                     {
                                         key: 'balance',
                                         header: 'Saldo',
-                                        render: (row) => formatMoney(row.balance),
+                                        render: (row) =>
+                                            formatMoney(row.balance),
                                     },
                                     {
                                         key: 'paymentStatus',
                                         header: 'Estado',
                                         render: (row) => (
-                                            <Badge color={PAYMENT_STATUS[row.paymentStatus].color}>
-                                                {PAYMENT_STATUS[row.paymentStatus].label}
+                                            <Badge
+                                                color={
+                                                    PAYMENT_STATUS[
+                                                        row.paymentStatus
+                                                        ].color
+                                                }
+                                            >
+                                                {
+                                                    PAYMENT_STATUS[
+                                                        row.paymentStatus
+                                                        ].label
+                                                }
                                             </Badge>
                                         ),
+                                    },
+                                    {
+                                        key: 'actions',
+                                        header: 'Acciones',
+                                        render: (row) =>
+                                            row.balance > 0 ? (
+                                                <Button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        openCreatePayment(
+                                                            row.id
+                                                        )
+                                                    }
+                                                >
+                                                    Registrar pago
+                                                </Button>
+                                            ) : null,
                                     },
                                 ]}
                                 data={billedAppointments}
@@ -265,30 +333,62 @@ function ReceptionistPaymentsPage() {
                                     {
                                         key: 'date',
                                         header: 'Fecha',
-                                        render: (row) => formatDate(row.date),
+                                        render: (row) =>
+                                            formatDate(row.date),
                                     },
                                     {
                                         key: 'appointment',
                                         header: 'Turno',
                                         render: (row) =>
-                                            `#${row.appointment.id} · ${getPetName(row.appointment.petId)} · ${row.appointment.reason}`,
+                                            `#${row.appointment.id} · ${getPetName(
+                                                row.appointment.petId
+                                            )} · ${row.appointment.reason}`,
                                     },
                                     {
                                         key: 'owner',
                                         header: 'Propietario',
                                         render: (row) =>
-                                            getOwnerName(row.appointment.petId),
+                                            getOwnerName(
+                                                row.appointment.petId
+                                            ),
                                     },
                                     {
                                         key: 'method',
                                         header: 'Método',
                                         render: (row) =>
-                                            METHODS[row.method] ?? row.method,
+                                            METHODS[row.method] ??
+                                            row.method,
                                     },
                                     {
                                         key: 'amount',
                                         header: 'Importe',
-                                        render: (row) => formatMoney(row.amount),
+                                        render: (row) =>
+                                            formatMoney(row.amount),
+                                    },
+                                    {
+                                        key: 'actions',
+                                        header: 'Acciones',
+                                        render: (row) => (
+                                            <div className="payment-actions">
+                                                <EditButton
+                                                    onClick={() =>
+                                                        openEditPayment(row)
+                                                    }
+                                                />
+                                                <DeleteButton
+                                                    onConfirm={() =>
+                                                        handleDeletePayment(
+                                                            row
+                                                        )
+                                                    }
+                                                    message={`¿Eliminar el pago #${
+                                                        row.id
+                                                    } de ${formatMoney(
+                                                        row.amount
+                                                    )}? Esta acción no se puede deshacer.`}
+                                                />
+                                            </div>
+                                        ),
                                     },
                                 ]}
                                 data={allPayments}
@@ -296,9 +396,23 @@ function ReceptionistPaymentsPage() {
                         </Card>
                     </>
                 )}
+
+                {paymentModal && (
+                    <PaymentModal
+                        isOpen
+                        mode={paymentModal.mode}
+                        payment={paymentModal.payment}
+                        appointments={billedAppointments}
+                        initialAppointmentId={
+                            paymentModal.appointmentId
+                        }
+                        onClose={() => setPaymentModal(null)}
+                        onSaved={loadData}
+                    />
+                )}
             </div>
         </AppLayout>
     );
 }
 
-export default ReceptionistPaymentsPage;
+export default AdminPaymentsPage;

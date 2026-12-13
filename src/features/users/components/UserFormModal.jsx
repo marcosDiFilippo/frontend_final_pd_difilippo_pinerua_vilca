@@ -80,8 +80,8 @@ function UserFormModal({ isOpen, user, isSelf = false, onClose, onSaved }) {
 
         if (!form.role) nextErrors.role = 'Elegí un rol.';
 
-        if (!isEditing && form.password.length < 6) {
-            nextErrors.password = 'La contraseña debe tener al menos 6 caracteres.';
+        if (!isEditing && form.password.length < 8) {
+            nextErrors.password = 'La contraseña debe tener al menos 8 caracteres.';
         }
 
         return nextErrors;
@@ -226,7 +226,7 @@ function UserFormModal({ isOpen, user, isSelf = false, onClose, onSaved }) {
                         value={form.password}
                         onChange={updateField('password')}
                         error={errors.password}
-                        helpText="Mínimo 6 caracteres."
+                        helpText="Mínimo 8 caracteres."
                         required
                     />
                 )}

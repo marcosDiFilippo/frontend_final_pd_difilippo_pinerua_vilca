@@ -4,18 +4,22 @@ import { useAuth } from '@/features/auth';
 import { getAppointments } from '@/features/appointments';
 import { getPets } from '@/features/pets';
 import { getUsers } from '@/features/users';
-import { getPayments } from '../api';
+import { deletePayment, getPayments } from '../api';
 
 import AppLayout from '@/components/AppLayout/AppLayout';
 import Badge from '@/components/Badge/Badge';
 import Button from '@/components/Button/Button';
 import Card from '@/components/Card/Card';
+import DeleteButton from '@/components/DeleteButton/DeleteButton';
+import EditButton from '@/components/EditButton/EditButton';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import PageHeader from '@/components/PageHeader/PageHeader';
 import StatCard from '@/components/StatCard/StatCard';
 import Table from '@/components/Table/Table';
 import Spinner from '@/components/Spinner/Spinner';
+import useToast from '@/components/Toast/useToast';
 
+import PaymentModal from './PaymentModal';
 import './AdminPaymentsPage.css';
 
 const SIDEBAR_ITEMS = [
@@ -69,6 +73,9 @@ function AdminPaymentsPage() {
 
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
+    const [paymentModal, setPaymentModal] = useState(null);
+
+    const toast = useToast();
 
     const loadData = useCallback(async () => {
         try {
@@ -169,6 +176,20 @@ function AdminPaymentsPage() {
         navigate('/');
     };
 
+    const openCreatePayment = (appointmentId = null) => {
+        setPaymentModal({ mode: 'create', appointmentId });
+    };
+
+    const openEditPayment = (payment) => {
+        setPaymentModal({ mode: 'edit', payment });
+    };
+
+    const handleDeletePayment = async (payment) => {
+        await deletePayment(payment.id);
+        toast.success('Pago eliminado correctamente.');
+        await loadData();
+    };
+
     return (
         <AppLayout
             sidebarItems={SIDEBAR_ITEMS}
@@ -181,6 +202,17 @@ function AdminPaymentsPage() {
                 <PageHeader
                     title="Pagos y balance"
                     subtitle="Consultá la facturación, los pagos y los saldos pendientes de todas las mascotas."
+                    actions={
+                        <Button
+                            onClick={() => openCreatePayment()}
+                            disabled={billedAppointments.every(
+                                (appointment) =>
+                                    appointment.balance <= 0
+                            )}
+                        >
+                            Registrar pago
+                        </Button>
+                    }
                 />
 
                 {loading ? (
@@ -209,96 +241,177 @@ function AdminPaymentsPage() {
                                 value={formatMoney(totals.balance)}
                             />
                         </div>
-                        
-    <Card title="Atenciones realizadas">
-        <Table
-        columns={[
-            {
-                key: 'date',
-                header: 'Fecha',
-                render: (row) => formatDate(row.date),
-            },
-            {
-                key: 'pet',
-                header: 'Mascota',
-                render: (row) => getPetName(row.petId),
-            },
-            {
-                key: 'owner',
-                header: 'Propietario',
-                render: (row) => getOwnerName(row.petId),
-            },
-            {
-                key: 'reason',
-                header: 'Motivo',
-            },
-            {
-                key: 'amount',
-                header: 'Importe',
-                render: (row) => formatMoney(row.amount),
-            },
-            {
-                key: 'paid',
-                header: 'Pagado',
-                render: (row) => formatMoney(row.paid),
-            },
-            {
-                key: 'balance',
-                header: 'Saldo',
-                render: (row) => formatMoney(row.balance),
-            },
-            {
-                key: 'paymentStatus',
-                header: 'Estado',
-                render: (row) => (
-                    <Badge color={PAYMENT_STATUS[row.paymentStatus].color}>
-                        {PAYMENT_STATUS[row.paymentStatus].label}
-                    </Badge>
-                ),
-            },
-        ]}
-        data={billedAppointments}
-        />
-        </Card>
-        
-        <Card title="Pagos registrados">
-            <Table
-            columns={[
-            {
-                key: 'date',
-                header: 'Fecha',
-                render: (row) => formatDate(row.date),
-            },
-            {
-                key: 'appointment',
-                header: 'Turno',
-                render: (row) =>
-                    `#${row.appointment.id} · ${getPetName(row.appointment.petId)} · ${row.appointment.reason}`,
-            },
-            {
-                key: 'owner',
-                header: 'Propietario',
-                render: (row) =>
-                    getOwnerName(row.appointment.petId),
-            },
-            {
-                key: 'method',
-                header: 'Método',
-                render: (row) => METHODS[row.method] ?? row.method,
-            },
-            {
-                key: 'amount',
-                header: 'Importe',
-                render: (row) => formatMoney(row.amount),
-            },
-        ]}
-        data={allPayments}
-        />
-        </Card>
-        </>
-    )}
-    </div>
-    </AppLayout>
+
+                        <Card title="Atenciones realizadas">
+                            <Table
+                                columns={[
+                                    {
+                                        key: 'date',
+                                        header: 'Fecha',
+                                        render: (row) =>
+                                            formatDate(row.date),
+                                    },
+                                    {
+                                        key: 'pet',
+                                        header: 'Mascota',
+                                        render: (row) =>
+                                            getPetName(row.petId),
+                                    },
+                                    {
+                                        key: 'owner',
+                                        header: 'Propietario',
+                                        render: (row) =>
+                                            getOwnerName(row.petId),
+                                    },
+                                    {
+                                        key: 'reason',
+                                        header: 'Motivo',
+                                    },
+                                    {
+                                        key: 'amount',
+                                        header: 'Importe',
+                                        render: (row) =>
+                                            formatMoney(row.amount),
+                                    },
+                                    {
+                                        key: 'paid',
+                                        header: 'Pagado',
+                                        render: (row) =>
+                                            formatMoney(row.paid),
+                                    },
+                                    {
+                                        key: 'balance',
+                                        header: 'Saldo',
+                                        render: (row) =>
+                                            formatMoney(row.balance),
+                                    },
+                                    {
+                                        key: 'paymentStatus',
+                                        header: 'Estado',
+                                        render: (row) => (
+                                            <Badge
+                                                color={
+                                                    PAYMENT_STATUS[
+                                                        row.paymentStatus
+                                                        ].color
+                                                }
+                                            >
+                                                {
+                                                    PAYMENT_STATUS[
+                                                        row.paymentStatus
+                                                        ].label
+                                                }
+                                            </Badge>
+                                        ),
+                                    },
+                                    {
+                                        key: 'actions',
+                                        header: 'Acciones',
+                                        render: (row) =>
+                                            row.balance > 0 ? (
+                                                <Button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        openCreatePayment(
+                                                            row.id
+                                                        )
+                                                    }
+                                                >
+                                                    Registrar pago
+                                                </Button>
+                                            ) : null,
+                                    },
+                                ]}
+                                data={billedAppointments}
+                            />
+                        </Card>
+
+                        <Card title="Pagos registrados">
+                            <Table
+                                columns={[
+                                    {
+                                        key: 'date',
+                                        header: 'Fecha',
+                                        render: (row) =>
+                                            formatDate(row.date),
+                                    },
+                                    {
+                                        key: 'appointment',
+                                        header: 'Turno',
+                                        render: (row) =>
+                                            `#${row.appointment.id} · ${getPetName(
+                                                row.appointment.petId
+                                            )} · ${row.appointment.reason}`,
+                                    },
+                                    {
+                                        key: 'owner',
+                                        header: 'Propietario',
+                                        render: (row) =>
+                                            getOwnerName(
+                                                row.appointment.petId
+                                            ),
+                                    },
+                                    {
+                                        key: 'method',
+                                        header: 'Método',
+                                        render: (row) =>
+                                            METHODS[row.method] ??
+                                            row.method,
+                                    },
+                                    {
+                                        key: 'amount',
+                                        header: 'Importe',
+                                        render: (row) =>
+                                            formatMoney(row.amount),
+                                    },
+                                    {
+                                        key: 'actions',
+                                        header: 'Acciones',
+                                        render: (row) => (
+                                            <div className="payment-actions">
+                                                <EditButton
+                                                    onClick={() =>
+                                                        openEditPayment(row)
+                                                    }
+                                                />
+                                                <DeleteButton
+                                                    onConfirm={() =>
+                                                        handleDeletePayment(
+                                                            row
+                                                        )
+                                                    }
+                                                    message={`¿Eliminar el pago #${
+                                                        row.id
+                                                    } de ${formatMoney(
+                                                        row.amount
+                                                    )}? Esta acción no se puede deshacer.`}
+                                                />
+                                            </div>
+                                        ),
+                                    },
+                                ]}
+                                data={allPayments}
+                            />
+                        </Card>
+                    </>
+                )}
+
+                {paymentModal && (
+                    <PaymentModal
+                        isOpen
+                        mode={paymentModal.mode}
+                        payment={paymentModal.payment}
+                        appointments={billedAppointments}
+                        initialAppointmentId={
+                            paymentModal.appointmentId
+                        }
+                        onClose={() => setPaymentModal(null)}
+                        onSaved={loadData}
+                    />
+                )}
+            </div>
+        </AppLayout>
     );
 }
 
