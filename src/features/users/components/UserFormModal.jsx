@@ -28,13 +28,13 @@ const emptyForm = {
 const formFromUser = (user) =>
     user
         ? {
-              firstName: user.firstName ?? '',
-              lastName: user.lastName ?? '',
-              email: user.email ?? '',
-              phone: user.phone ?? '',
-              role: user.role ?? '',
-              password: '',
-          }
+            firstName: user.firstName ?? '',
+            lastName: user.lastName ?? '',
+            email: user.email ?? '',
+            phone: user.phone ?? '',
+            role: user.role ?? '',
+            password: '',
+        }
         : emptyForm;
 
 /**
@@ -112,10 +112,10 @@ function UserFormModal({ isOpen, user, isSelf = false, onClose, onSaved }) {
             const saved = isEditing
                 ? await updateUser(user.id, payload)
                 : await createUser({
-                      ...payload,
-                      password: form.password,
-                      active: true,
-                  });
+                    ...payload,
+                    password: form.password,
+                    active: true,
+                });
 
             toast.success(
                 isEditing
@@ -135,7 +135,7 @@ function UserFormModal({ isOpen, user, isSelf = false, onClose, onSaved }) {
         }
     };
 
-    const handleClose = saving ? () => {} : onClose;
+    const handleClose = saving ? () => { } : onClose;
 
     return (
         <Modal
@@ -166,6 +166,7 @@ function UserFormModal({ isOpen, user, isSelf = false, onClose, onSaved }) {
                 className="user-form-modal__form"
                 onSubmit={handleSubmit}
                 noValidate
+                autoComplete="off"
             >
                 <Input
                     label="Nombre"
@@ -187,6 +188,7 @@ function UserFormModal({ isOpen, user, isSelf = false, onClose, onSaved }) {
                 <Input
                     label="Correo electrónico"
                     type="email"
+                    autoComplete="email"
                     value={form.email}
                     onChange={updateField('email')}
                     error={errors.email}
@@ -197,9 +199,11 @@ function UserFormModal({ isOpen, user, isSelf = false, onClose, onSaved }) {
                 />
                 <Input
                     label="Teléfono"
+                    type="tel"
+                    name="phone"
+                    autoComplete="tel"
                     value={form.phone}
                     onChange={updateField('phone')}
-                    error={errors.phone}
                     placeholder="1155550001"
                     maxLength={20}
                     required
@@ -223,6 +227,7 @@ function UserFormModal({ isOpen, user, isSelf = false, onClose, onSaved }) {
                     <Input
                         label="Contraseña inicial"
                         type="password"
+                        autoComplete="new-password"
                         value={form.password}
                         onChange={updateField('password')}
                         error={errors.password}
